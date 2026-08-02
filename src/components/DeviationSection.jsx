@@ -521,7 +521,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
       </div>
 
 
-      {/* Sección de Diseño Manual */}
+      {/* Sección de Diseño Manual (Ocultada temporalmente por solicitud del usuario)
       <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
           <div>
@@ -682,6 +682,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
           </div>
         )}
       </div>
+      */}
 
       {/* Pagination Controls */}
       {totalPages > 1 && (
@@ -717,8 +718,8 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
               <th>Real (m)</th>
               <th>Taco (m)</th>
               <th>Altura Carga (m)</th>
-              <th>Carga Real (kg)</th>
               <th>Carga Teórica (kg)</th>
+              <th>Carga Real (kg)</th>
               <th>Desviación (kg)</th>
               <th>Desviación (%)</th>
               <th>Tolerancia</th>
@@ -781,13 +782,13 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                     <td>{item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}</td>
                     <td>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</td>
                     <td>{item.alturaCarga.toFixed(2)} m</td>
+                    <td>{item.cargaTeorica.toLocaleString('es-CL')} kg</td>
                     <td style={{ fontWeight: '600' }}>
                       {item.cargaReal.toLocaleString('es-CL')} kg
                       <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: '400', marginTop: '0.1rem' }}>
                         {item.explosivo} ({item.densidad} g/cc)
                       </span>
                     </td>
-                    <td>{item.cargaTeorica.toLocaleString('es-CL')} kg</td>
                     <td style={{ color: item.desviacionKg > 0 ? 'var(--danger)' : 'var(--info)' }}>
                       {item.desviacionKg > 0 ? '+' : ''}{item.desviacionKg.toLocaleString('es-CL')} kg
                     </td>
