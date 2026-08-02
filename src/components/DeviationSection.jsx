@@ -104,6 +104,12 @@ export const parseDiameterToInches = (diamStr) => {
   return inches;
 };
 
+export const formatValue = (val, decimals = 2) => {
+  if (val === null || val === undefined) return (0).toFixed(decimals);
+  const parsed = parseFloat(String(val).replace(',', '.'));
+  return isNaN(parsed) ? (0).toFixed(decimals) : parsed.toFixed(decimals);
+};
+
 function DeviationSection({ filteredData, rawExcelRows, theme }) {
   const [inspectingPozo, setInspectingPozo] = useState(null);
   const [expandedPozo, setExpandedPozo] = useState(null);
@@ -831,23 +837,23 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem', marginTop: '0.25rem' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
                                   <span style={{ color: 'var(--text-secondary)' }}>Profundidad:</span>
-                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.profundidad.toFixed(2)} m</span>
+                                  <span style={{ fontWeight: '600' }}>{formatValue(item.associatedDesign.profundidad, 2)} m</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
                                   <span style={{ color: 'var(--text-secondary)' }}>Taco:</span>
-                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.taco.toFixed(2)} m</span>
+                                  <span style={{ fontWeight: '600' }}>{formatValue(item.associatedDesign.taco, 2)} m</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
                                   <span style={{ color: 'var(--text-secondary)' }}>Cámara de Aire:</span>
-                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.camaraAire.toFixed(2)} m</span>
+                                  <span style={{ fontWeight: '600' }}>{formatValue(item.associatedDesign.camaraAire, 2)} m</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
                                   <span style={{ color: 'var(--text-secondary)' }}>Long. de Carga:</span>
-                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.longitudCarga.toFixed(2)} m</span>
+                                  <span style={{ fontWeight: '600' }}>{formatValue(item.associatedDesign.longitudCarga, 2)} m</span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.2rem' }}>
                                   <span style={{ color: 'var(--text-secondary)' }}>Kg por pozo:</span>
-                                  <span style={{ fontWeight: '700', color: 'var(--primary)' }}>{item.associatedDesign.kgPozo.toFixed(0)} kg</span>
+                                  <span style={{ fontWeight: '700', color: 'var(--primary)' }}>{formatValue(item.associatedDesign.kgPozo, 0)} kg</span>
                                 </div>
                               </div>
                             ) : (
