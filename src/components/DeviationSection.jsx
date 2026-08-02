@@ -106,6 +106,7 @@ export const parseDiameterToInches = (diamStr) => {
 
 function DeviationSection({ filteredData, rawExcelRows, theme }) {
   const [inspectingPozo, setInspectingPozo] = useState(null);
+  const [expandedPozo, setExpandedPozo] = useState(null);
 
   const handleInspectPozo = (pozoNum) => {
     if (!rawExcelRows || rawExcelRows.length === 0) return;
@@ -442,61 +443,122 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                 ? (0.50671 * (dInches * dInches) * item.densidad) 
                 : 0;
 
+              const isExpanded = expandedPozo === item.pozo;
+              const handleRowClick = (e) => {
+                if (e.target.closest('.pozo-cell-clickable')) return;
+                setExpandedPozo(isExpanded ? null : item.pozo);
+              };
+
               return (
-                <tr key={idx} style={item.hasDiameterError ? { backgroundColor: 'rgba(239, 68, 68, 0.08)' } : {}}>
-                  <td 
-                    className="pozo-cell-clickable" 
-                    onClick={() => handleInspectPozo(item.pozo)}
-                    title="Haz clic para inspeccionar la fila original en el Excel"
-                    style={{ fontWeight: '700' }}
+                <React.Fragment key={idx}>
+                  <tr 
+                    onClick={handleRowClick}
+                    style={{
+                      cursor: 'pointer',
+                      backgroundColor: isExpanded 
+                        ? 'rgba(59, 130, 246, 0.05)' 
+                        : (item.hasDiameterError ? 'rgba(239, 68, 68, 0.08)' : 'transparent'),
+                      borderLeft: isExpanded ? '4px solid var(--primary)' : 'none',
+                      transition: 'all 0.2s ease-in-out'
+                    }}
                   >
-                    {item.pozo}
-                  </td>
-                  <td>
-                    {item.poligono ? (
-                      <span className="badge badge-info">{item.poligono}</span>
-                    ) : (
-                      <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>(vacío)</span>
-                    )}
-                  </td>
-                  <td className="tooltip-container" style={{ fontWeight: '500', color: item.hasDiameterError ? 'var(--danger)' : 'inherit' }}>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      {item.hasDiameterError && <AlertTriangle size={12} style={{ color: 'var(--danger)', flexShrink: 0 }} />}
-                      <span>{item.diametro}</span>
-                    </div>
-                    {subidaLineal > 0 && (
-                      <span className="tooltip-text">{`Subida lineal ${subidaLineal.toFixed(1)} kg x mt`}</span>
-                    )}
-                  </td>
-                  <td>{item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}</td>
-                  <td>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</td>
-                  <td>{item.alturaCarga.toFixed(2)} m</td>
-                  <td style={{ fontWeight: '600' }}>
-                    {item.cargaReal.toLocaleString('es-CL')} kg
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: '400', marginTop: '0.1rem' }}>
-                      {item.explosivo} ({item.densidad} g/cc)
-                    </span>
-                  </td>
-                  <td>{item.cargaTeorica.toLocaleString('es-CL')} kg</td>
-                  <td style={{ color: item.desviacionKg > 0 ? 'var(--danger)' : 'var(--info)' }}>
-                    {item.desviacionKg > 0 ? '+' : ''}{item.desviacionKg.toLocaleString('es-CL')} kg
-                  </td>
-                  <td style={{ color: item.isConforme ? 'var(--success)' : 'var(--danger)', fontWeight: '600' }}>
-                    {item.desviacionPct > 0 ? '+' : ''}{item.desviacionPct.toFixed(1)}%
-                  </td>
-                  <td style={{ color: 'var(--text-secondary)' }}>±{item.tolerance}%</td>
-                  <td>
-                    {item.isConforme ? (
-                      <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                        <CheckCircle2 size={10} /> Conforme
+                    <td 
+                      className="pozo-cell-clickable" 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleInspectPozo(item.pozo);
+                      }}
+                      title="Haz clic para inspeccionar la fila original en el Excel"
+                      style={{ fontWeight: '700', color: 'var(--primary)' }}
+                    >
+                      {item.pozo}
+                    </td>
+                    <td>
+                      {item.poligono ? (
+                        <span className="badge badge-info">{item.poligono}</span>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>(vacío)</span>
+                      )}
+                    </td>
+                    <td className="tooltip-container" style={{ fontWeight: '500', color: item.hasDiameterError ? 'var(--danger)' : 'inherit' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                        {item.hasDiameterError && <AlertTriangle size={12} style={{ color: 'var(--danger)', flexShrink: 0 }} />}
+                        <span>{item.diametro}</span>
+                      </div>
+                      {subidaLineal > 0 && (
+                        <span className="tooltip-text">{`Subida lineal ${subidaLineal.toFixed(1)} kg x mt`}</span>
+                      )}
+                    </td>
+                    <td>{item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}</td>
+                    <td>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</td>
+                    <td>{item.alturaCarga.toFixed(2)} m</td>
+                    <td style={{ fontWeight: '600' }}>
+                      {item.cargaReal.toLocaleString('es-CL')} kg
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: '400', marginTop: '0.1rem' }}>
+                        {item.explosivo} ({item.densidad} g/cc)
                       </span>
-                    ) : (
-                      <span className="badge badge-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                        <AlertTriangle size={10} /> Desviado
-                      </span>
-                    )}
-                  </td>
-                </tr>
+                    </td>
+                    <td>{item.cargaTeorica.toLocaleString('es-CL')} kg</td>
+                    <td style={{ color: item.desviacionKg > 0 ? 'var(--danger)' : 'var(--info)' }}>
+                      {item.desviacionKg > 0 ? '+' : ''}{item.desviacionKg.toLocaleString('es-CL')} kg
+                    </td>
+                    <td style={{ color: item.isConforme ? 'var(--success)' : 'var(--danger)', fontWeight: '600' }}>
+                      {item.desviacionPct > 0 ? '+' : ''}{item.desviacionPct.toFixed(1)}%
+                    </td>
+                    <td style={{ color: 'var(--text-secondary)' }}>±{item.tolerance}%</td>
+                    <td>
+                      {item.isConforme ? (
+                        <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                          <CheckCircle2 size={10} /> Conforme
+                        </span>
+                      ) : (
+                        <span className="badge badge-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                          <AlertTriangle size={10} /> Desviado
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+
+                  {isExpanded && (
+                    <tr style={{ background: 'rgba(255,255,255,0.015)' }}>
+                      <td colSpan={12} style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)' }}>
+                        <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                          
+                          {/* Card 1 */}
+                          <div className="glass-panel" style={{ flex: '1 1 250px', padding: '1.25rem', borderRadius: '10px', border: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.5rem', background: 'rgba(255, 255, 255, 0.01)' }}>
+                            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)', fontWeight: '700' }}>
+                              Detalles del Explosivo
+                            </span>
+                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80px', color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>
+                              (Sin datos registrados)
+                            </div>
+                          </div>
+
+                          {/* Card 2 */}
+                          <div className="glass-panel" style={{ flex: '1 1 250px', padding: '1.25rem', borderRadius: '10px', border: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.5rem', background: 'rgba(255, 255, 255, 0.01)' }}>
+                            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)', fontWeight: '700' }}>
+                              Parámetros de Diseño
+                            </span>
+                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80px', color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>
+                              (Sin datos registrados)
+                            </div>
+                          </div>
+
+                          {/* Card 3 */}
+                          <div className="glass-panel" style={{ flex: '1 1 250px', padding: '1.25rem', borderRadius: '10px', border: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.5rem', background: 'rgba(255, 255, 255, 0.01)' }}>
+                            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)', fontWeight: '700' }}>
+                              Cálculos de Tronadura
+                            </span>
+                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80px', color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>
+                              (Sin datos registrados)
+                            </div>
+                          </div>
+
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
               );
             })}
           </tbody>
