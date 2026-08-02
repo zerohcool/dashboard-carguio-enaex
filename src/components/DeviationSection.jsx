@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, Scale, AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Scale, AlertTriangle, CheckCircle2, X, Clipboard, Trash2 } from 'lucide-react';
 import { isNotPureInches } from '../utils/getRowAlerts';
 import { Line } from 'react-chartjs-2';
 import {
@@ -107,6 +107,8 @@ export const parseDiameterToInches = (diamStr) => {
 function DeviationSection({ filteredData, rawExcelRows, theme }) {
   const [inspectingPozo, setInspectingPozo] = useState(null);
   const [expandedPozo, setExpandedPozo] = useState(null);
+  const [designRows, setDesignRows] = useState([]);
+  const [pasteText, setPasteText] = useState('');
 
   const handleInspectPozo = (pozoNum) => {
     if (!rawExcelRows || rawExcelRows.length === 0) return;
@@ -122,6 +124,81 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
         pozo: pozoNum,
         row: foundRow
       });
+    }
+  };
+
+  const parsePasteData = (text) => {
+    if (!text || !text.trim()) return [];
+    
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
+    if (lines.length < 3) {
+      alert("La tabla pegada no tiene suficientes líneas. Formato esperado:\nFila 1: Nombre de la malla\nFila 2: Encabezados\nFila 3+: Datos");
+      return [];
+    }
+    
+    const mallaName = lines[0];
+    const headers = lines[1].split('\t').map(h => h.trim().toLowerCase());
+    
+    const colIndices = {
+      profundidad: headers.findIndex(h => h.includes('profundidad')),
+      taco: headers.findIndex(h => h.includes('taco')),
+      camaraAire: headers.findIndex(h => h.includes('cámara de aire') || h.includes('camara de aire') || h.includes('camara') || h.includes('aire')),
+      longitudCarga: headers.findIndex(h => h.includes('longitud de carga') || h.includes('longitud') || h.includes('carga')),
+      tipoExplosivo: headers.findIndex(h => h.includes('tipo de explosivo') || h.includes('tipo') || h.includes('explosivo')),
+      densidad: headers.findIndex(h => h.includes('densidad')),
+      diametro: headers.findIndex(h => h.includes('diámetro') || h.includes('diametro')),
+      kgPozo: headers.findIndex(h => h.includes('kg por pozo') || h.includes('kg') || h.includes('kilos') || h.includes('peso'))
+    };
+    
+    const parsedRows = [];
+    
+    for (let i = 2; i < lines.length; i++) {
+      const parts = lines[i].split('\t').map(p => p.trim());
+      if (parts.length < 2) continue;
+      
+      const safeFloat = (val) => {
+        if (!val) return 0;
+        const clean = val.replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
+        const parsed = parseFloat(clean);
+        return isNaN(parsed) ? 0 : parsed;
+      };
+      
+      const prof = colIndices.profundidad >= 0 ? safeFloat(parts[colIndices.profundidad]) : 0;
+      const taco = colIndices.taco >= 0 ? safeFloat(parts[colIndices.taco]) : 0;
+      const camara = colIndices.camaraAire >= 0 ? safeFloat(parts[colIndices.camaraAire]) : 0;
+      const longCarga = colIndices.longitudCarga >= 0 ? safeFloat(parts[colIndices.longitudCarga]) : 0;
+      const tipo = colIndices.tipoExplosivo >= 0 ? parts[colIndices.tipoExplosivo] : '';
+      const dens = colIndices.densidad >= 0 ? safeFloat(parts[colIndices.densidad]) : 0;
+      const diam = colIndices.diametro >= 0 ? parts[colIndices.diametro] : '';
+      const kg = colIndices.kgPozo >= 0 ? safeFloat(parts[colIndices.kgPozo]) : 0;
+      
+      parsedRows.push({
+        malla: mallaName,
+        profundidad: prof,
+        taco: taco,
+        camaraAire: camara,
+        longitudCarga: longCarga,
+        tipoExplosivo: tipo,
+        densidad: dens,
+        diametro: diam,
+        kgPozo: kg
+      });
+    }
+    
+    return parsedRows;
+  };
+
+  const handleLoadDesignTable = (textToParse) => {
+    const newRows = parsePasteData(textToParse);
+    if (newRows.length > 0) {
+      setDesignRows(prev => [...prev, ...newRows]);
+      setPasteText('');
+    }
+  };
+
+  const handleClearDesign = () => {
+    if (window.confirm("¿Seguro que deseas limpiar todas las tablas de diseño cargadas?")) {
+      setDesignRows([]);
     }
   };
 
@@ -166,6 +243,35 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
         isConforme = false;
       }
       
+      // Buscar diseño asociado
+      let associatedDesign = null;
+      if (designRows.length > 0 && row.poligono && row.longitudDis !== null && row.longitudDis !== undefined) {
+        const rowDiam = parseDiameterToInches(row.diametro);
+        
+        associatedDesign = designRows.find(d => {
+          // 1. Comparar Malla (Polígono)
+          const m1 = String(row.poligono).trim().toLowerCase();
+          const m2 = String(d.malla).trim().toLowerCase();
+          const matchesMalla = m1 === m2 || m1.includes(m2) || m2.includes(m1);
+          
+          if (!matchesMalla) return false;
+          
+          // 2. Comparar Diámetro
+          const d1 = rowDiam;
+          const d2 = parseDiameterToInches(d.diametro);
+          const matchesDiam = d1 > 0 && d2 > 0 && Math.abs(d1 - d2) < 0.05;
+          
+          if (!matchesDiam) return false;
+          
+          // 3. Comparar Profundidad
+          const p1 = row.longitudDis;
+          const p2 = d.profundidad;
+          const matchesProf = Math.abs(p1 - p2) < 0.05;
+          
+          return matchesProf;
+        });
+      }
+      
       return {
         pozo: row.pozo,
         poligono: row.poligono,
@@ -181,10 +287,11 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
         desviacionPct: parseFloat(desviacionPct.toFixed(1)),
         tolerance: tolerance,
         isConforme,
-        hasDiameterError
+        hasDiameterError,
+        associatedDesign
       };
     }).filter(Boolean);
-  }, [filteredData]);
+  }, [filteredData, designRows]);
 
   // Resumen Estadístico
   const stats = useMemo(() => {
@@ -394,6 +501,105 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
         </div>
       </div>
 
+
+      {/* Área de Importación desde Portapapeles (Clipboard) */}
+      <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
+        <h3 style={{ fontSize: '1.1rem', fontWeight: '700', margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Clipboard size={18} className="text-primary" />
+          Cargar Tabla de Diseño desde Excel
+        </h3>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+          Copia una tabla en Excel (Fila 1: Nombre de Malla, Fila 2: Encabezados, Fila 3+: Datos) y pégala aquí abajo. Puedes pegar varias tablas consecutivas.
+        </p>
+        
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <textarea
+            className="filter-select"
+            style={{ 
+              width: '100%', 
+              height: '100px', 
+              fontFamily: 'monospace', 
+              fontSize: '0.8rem', 
+              padding: '0.75rem', 
+              borderRadius: '8px', 
+              border: '1px solid var(--border-color)', 
+              background: 'rgba(0,0,0,0.2)',
+              resize: 'vertical',
+              color: 'var(--text-primary)'
+            }}
+            placeholder="Pegue aquí los datos copiados de Excel..."
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            onPaste={(e) => {
+              const pastedText = e.clipboardData.getData('text');
+              if (pastedText) {
+                setTimeout(() => handleLoadDesignTable(pastedText), 100);
+              }
+            }}
+          />
+          <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <button 
+              className="btn btn-primary"
+              style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem' }}
+              onClick={() => handleLoadDesignTable(pasteText)}
+              disabled={!pasteText.trim()}
+            >
+              Procesar Texto Pegado
+            </button>
+            {designRows.length > 0 && (
+              <button 
+                className="btn btn-secondary"
+                style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem', borderColor: 'var(--danger)', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                onClick={handleClearDesign}
+              >
+                <Trash2 size={14} /> Limpiar Tablas de Diseño
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Visualización de las Tablas de Diseño Cargadas */}
+      {designRows.length > 0 && (
+        <div className="table-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.25rem' }}>
+          <h4 style={{ fontSize: '0.95rem', fontWeight: '700', margin: '0 0 0.75rem 0', color: 'var(--text-primary)' }}>
+            📐 Tablas de Diseño Acumuladas ({designRows.length} registros)
+          </h4>
+          <div className="table-wrapper" style={{ maxHeight: '250px', overflowY: 'auto', margin: 0 }}>
+            <table className="data-table" style={{ width: '100%' }}>
+              <thead>
+                <tr style={{ background: 'rgba(0,0,0,0.3)' }}>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Malla</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Profundidad (m)</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Taco (m)</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Cámara de aire (m)</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Long. Carga (m)</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Tipo Explosivo</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Densidad (g/cc)</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Diámetro</th>
+                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Kg por pozo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {designRows.map((d, i) => (
+                  <tr key={i} style={{ fontSize: '0.8rem' }}>
+                    <td style={{ padding: '0.4rem 0.5rem', fontWeight: '600' }}>{d.malla}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.profundidad.toFixed(2)}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.taco.toFixed(2)}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.camaraAire.toFixed(2)}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.longitudCarga.toFixed(2)}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.tipoExplosivo || '-'}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.densidad.toFixed(2)}</td>
+                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.diametro}</td>
+                    <td style={{ padding: '0.4rem 0.5rem', fontWeight: '600' }}>{d.kgPozo.toFixed(0)} kg</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Pagination Controls */}
       {totalPages > 1 && (
         <div className="pagination" style={{ marginTop: '1rem', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -524,14 +730,54 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                       <td colSpan={12} style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border-color)' }}>
                         <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'space-between', flexWrap: 'wrap' }}>
                           
-                          {/* Card 1 */}
-                          <div className="glass-panel" style={{ flex: '1 1 250px', padding: '1.25rem', borderRadius: '10px', border: '1px dashed var(--border-color)', display: 'flex', flexDirection: 'column', gap: '0.5rem', background: 'rgba(255, 255, 255, 0.01)' }}>
-                            <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)', fontWeight: '700' }}>
-                              Detalles del Explosivo
+                          {/* Card 1: Datos de Diseño Asociados */}
+                          <div className="glass-panel" style={{ 
+                            flex: '1 1 250px', 
+                            padding: '1.25rem', 
+                            borderRadius: '10px', 
+                            border: item.associatedDesign ? '1px solid rgba(59, 130, 246, 0.25)' : '1px dashed var(--border-color)', 
+                            display: 'flex', 
+                            flexDirection: 'column', 
+                            gap: '0.5rem', 
+                            background: item.associatedDesign ? 'rgba(59, 130, 246, 0.03)' : 'rgba(255, 255, 255, 0.01)' 
+                          }}>
+                            <span style={{ 
+                              fontSize: '0.75rem', 
+                              textTransform: 'uppercase', 
+                              letterSpacing: '0.05em', 
+                              color: item.associatedDesign ? 'var(--primary)' : 'var(--text-secondary)', 
+                              fontWeight: '700' 
+                            }}>
+                              📐 Datos de Diseño Asociados
                             </span>
-                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80px', color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>
-                              (Sin datos registrados)
-                            </div>
+                            {item.associatedDesign ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
+                                  <span style={{ color: 'var(--text-secondary)' }}>Profundidad:</span>
+                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.profundidad.toFixed(2)} m</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
+                                  <span style={{ color: 'var(--text-secondary)' }}>Taco:</span>
+                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.taco.toFixed(2)} m</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
+                                  <span style={{ color: 'var(--text-secondary)' }}>Cámara de Aire:</span>
+                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.camaraAire.toFixed(2)} m</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.2rem' }}>
+                                  <span style={{ color: 'var(--text-secondary)' }}>Long. de Carga:</span>
+                                  <span style={{ fontWeight: '600' }}>{item.associatedDesign.longitudCarga.toFixed(2)} m</span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '0.2rem' }}>
+                                  <span style={{ color: 'var(--text-secondary)' }}>Kg por pozo:</span>
+                                  <span style={{ fontWeight: '700', color: 'var(--primary)' }}>{item.associatedDesign.kgPozo.toFixed(0)} kg</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80px', color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic', textAlign: 'center' }}>
+                                ❌ Sin diseño asociado para esta Malla, Diámetro y Profundidad
+                              </div>
+                            )}
                           </div>
 
                           {/* Card 2 */}
