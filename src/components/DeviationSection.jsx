@@ -131,18 +131,17 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
     if (!mallaName || !mallaName.trim()) return;
     const cleanName = mallaName.trim();
     
-    // Crear una fila inicial por defecto para esta malla
     const newRow = {
       id: Date.now() + Math.random(),
       malla: cleanName,
-      profundidad: 15.0,
-      taco: 5.0,
-      camaraAire: 0.0,
-      longitudCarga: 10.0,
+      profundidad: "15.00",
+      taco: "5.00",
+      camaraAire: "0.00",
+      longitudCarga: "10.00",
       tipoExplosivo: "Vertex 70",
-      densidad: 1.34,
+      densidad: "1.34",
       diametro: "10 5/8",
-      kgPozo: 767
+      kgPozo: "767"
     };
     setDesignRows(prev => [...prev, newRow]);
   };
@@ -151,14 +150,14 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
     const newRow = {
       id: Date.now() + Math.random(),
       malla: mallaName,
-      profundidad: 15.0,
-      taco: 5.0,
-      camaraAire: 0.0,
-      longitudCarga: 10.0,
+      profundidad: "15.00",
+      taco: "5.00",
+      camaraAire: "0.00",
+      longitudCarga: "10.00",
       tipoExplosivo: "Vertex 70",
-      densidad: 1.34,
+      densidad: "1.34",
       diametro: "10 5/8",
-      kgPozo: 767
+      kgPozo: "767"
     };
     setDesignRows(prev => [...prev, newRow]);
   };
@@ -176,13 +175,24 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
   const handleUpdateRowValue = (id, field, value) => {
     setDesignRows(prev => prev.map(r => {
       if (r.id === id) {
-        let parsedVal = value;
-        if (['profundidad', 'taco', 'camaraAire', 'longitudCarga', 'densidad', 'kgPozo'].includes(field)) {
-          const clean = String(value).replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
-          parsedVal = parseFloat(clean);
-          if (isNaN(parsedVal)) parsedVal = 0;
+        return { ...r, [field]: value };
+      }
+      return r;
+    }));
+  };
+
+  const handleFormatDecimalOnBlur = (id, field) => {
+    setDesignRows(prev => prev.map(r => {
+      if (r.id === id) {
+        const val = r[field];
+        const clean = String(val).replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
+        const parsed = parseFloat(clean);
+        if (!isNaN(parsed)) {
+          if (field === 'kgPozo') {
+            return { ...r, [field]: parsed.toFixed(0) };
+          }
+          return { ...r, [field]: parsed.toFixed(2) };
         }
-        return { ...r, [field]: parsedVal };
       }
       return r;
     }));
@@ -244,29 +254,35 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
       let associatedDesign = null;
       if (designRows.length > 0 && row.poligono && row.longitudDis !== null && row.longitudDis !== undefined) {
         const rowDiam = parseDiameterToInches(row.diametro);
+        const normalizeName = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         
-        associatedDesign = designRows.find(d => {
-          // 1. Comparar Malla (Polígono)
-          const m1 = String(row.poligono).trim().toLowerCase();
-          const m2 = String(d.malla).trim().toLowerCase();
+        // 1. Filtrar diseños de la misma malla y diámetro
+        const candidates = designRows.filter(d => {
+          const m1 = normalizeName(row.poligono);
+          const m2 = normalizeName(d.malla);
           const matchesMalla = m1 === m2 || m1.includes(m2) || m2.includes(m1);
-          
           if (!matchesMalla) return false;
-          
-          // 2. Comparar Diámetro
+
           const d1 = rowDiam;
           const d2 = parseDiameterToInches(d.diametro);
           const matchesDiam = d1 > 0 && d2 > 0 && Math.abs(d1 - d2) < 0.05;
-          
-          if (!matchesDiam) return false;
-          
-          // 3. Comparar Profundidad
-          const p1 = row.longitudDis;
-          const p2 = d.profundidad;
-          const matchesProf = Math.abs(p1 - p2) < 0.05;
-          
-          return matchesProf;
+          return matchesDiam;
         });
+
+        // 2. Encontrar el candidato con la profundidad más cercana (máximo 0.3 m de diferencia)
+        if (candidates.length > 0) {
+          let minDiff = Infinity;
+          candidates.forEach(d => {
+            const pDesign = parseFloat(d.profundidad);
+            if (!isNaN(pDesign)) {
+              const diff = Math.abs(row.longitudDis - pDesign);
+              if (diff < minDiff && diff < 0.3) {
+                minDiff = diff;
+                associatedDesign = d;
+              }
+            }
+          });
+        }
       }
       
       return {
@@ -575,6 +591,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
                                 value={row.profundidad}
                                 onChange={(e) => handleUpdateRowValue(row.id, 'profundidad', e.target.value)}
+                                onBlur={() => handleFormatDecimalOnBlur(row.id, 'profundidad')}
                               />
                             </td>
                             <td style={{ padding: '0.25rem' }}>
@@ -583,6 +600,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
                                 value={row.taco}
                                 onChange={(e) => handleUpdateRowValue(row.id, 'taco', e.target.value)}
+                                onBlur={() => handleFormatDecimalOnBlur(row.id, 'taco')}
                               />
                             </td>
                             <td style={{ padding: '0.25rem' }}>
@@ -591,6 +609,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
                                 value={row.camaraAire}
                                 onChange={(e) => handleUpdateRowValue(row.id, 'camaraAire', e.target.value)}
+                                onBlur={() => handleFormatDecimalOnBlur(row.id, 'camaraAire')}
                               />
                             </td>
                             <td style={{ padding: '0.25rem' }}>
@@ -599,6 +618,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
                                 value={row.longitudCarga}
                                 onChange={(e) => handleUpdateRowValue(row.id, 'longitudCarga', e.target.value)}
+                                onBlur={() => handleFormatDecimalOnBlur(row.id, 'longitudCarga')}
                               />
                             </td>
                             <td style={{ padding: '0.25rem' }}>
@@ -615,6 +635,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
                                 value={row.densidad}
                                 onChange={(e) => handleUpdateRowValue(row.id, 'densidad', e.target.value)}
+                                onBlur={() => handleFormatDecimalOnBlur(row.id, 'densidad')}
                               />
                             </td>
                             <td style={{ padding: '0.25rem' }}>
@@ -631,6 +652,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                                 style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem', fontWeight: 'bold' }}
                                 value={row.kgPozo}
                                 onChange={(e) => handleUpdateRowValue(row.id, 'kgPozo', e.target.value)}
+                                onBlur={() => handleFormatDecimalOnBlur(row.id, 'kgPozo')}
                               />
                             </td>
                             <td style={{ padding: '0.25rem', textAlign: 'center' }}>
