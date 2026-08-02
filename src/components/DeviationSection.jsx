@@ -40,10 +40,21 @@ const DENSIDADES = {
 };
 
 // Función para obtener la densidad del producto (fuzzy match)
-export const getProductDensity = (productName) => {
+export const getProductDensity = (productName, productsList) => {
   if (!productName) return 0;
   const nameLower = productName.toLowerCase().trim();
   
+  if (productsList && productsList.length > 0) {
+    for (const prod of productsList) {
+      const normalizedKey = prod.name.toLowerCase().trim().replace(/\s+/g, '');
+      const normalizedName = nameLower.replace(/[-\s]/g, '');
+      if (normalizedName.includes(normalizedKey)) {
+        return prod.density;
+      }
+    }
+  }
+
+  // Fallback estático
   for (const [key, val] of Object.entries(DENSIDADES)) {
     const normalizedKey = key.replace(/\s+/g, '');
     const normalizedName = nameLower.replace(/[-\s]/g, '');
@@ -55,9 +66,21 @@ export const getProductDensity = (productName) => {
 };
 
 // Función para obtener la tolerancia del producto
-export const getProductTolerance = (productName) => {
+export const getProductTolerance = (productName, productsList) => {
   if (!productName) return 0.05; // 5% por defecto
   const nameLower = productName.toLowerCase().trim();
+  
+  if (productsList && productsList.length > 0) {
+    for (const prod of productsList) {
+      const normalizedKey = prod.name.toLowerCase().trim().replace(/\s+/g, '');
+      const normalizedName = nameLower.replace(/[-\s]/g, '');
+      if (normalizedName.includes(normalizedKey)) {
+        return prod.tolerance / 100;
+      }
+    }
+  }
+
+  // Fallback estático
   if (nameLower.includes('anfo') || nameLower.includes('emultex')) {
     return 0.03; // ±3%
   }
@@ -109,8 +132,20 @@ export const formatValue = (val, decimals = 2) => {
   const parsed = parseFloat(String(val).replace(',', '.'));
   return isNaN(parsed) ? (0).toFixed(decimals) : parsed.toFixed(decimals);
 };
+export const checkCriticalTaco = (diamStr, tacoVal, tacoConfigList) => {
+  if (!diamStr || tacoVal === null || tacoVal === undefined || !tacoConfigList) return false;
+  const rowDiamInches = parseDiameterToInches(diamStr);
+  const rule = tacoConfigList.find(c => {
+    const cDiamInches = parseDiameterToInches(c.diameter);
+    return rowDiamInches > 0 && cDiamInches > 0 && Math.abs(rowDiamInches - cDiamInches) < 0.05;
+  });
+  if (rule) {
+    return tacoVal < parseFloat(rule.threshold);
+  }
+  return false;
+};
 
-function DeviationSection({ filteredData, rawExcelRows, theme }) {
+function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, tacoConfig }) {
   const [inspectingPozo, setInspectingPozo] = useState(null);
   const [expandedPozo, setExpandedPozo] = useState(null);
   const [designRows, setDesignRows] = useState([]);
@@ -238,14 +273,14 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
       const isMmOrErr = isNotPureInches(row.diametro);
       const hasDiameterError = isMmOrErr || dInches <= 0 || !row.diametro;
       
-      const density = getProductDensity(row.tipoFondo);
+      const density = getProductDensity(row.tipoFondo, productsConfig);
       const height = row.longitudReal - row.taco;
       
       let cargaTeorica = 0;
       let desviacionKg = 0;
       let desviacionPct = 0;
       let isConforme = true;
-      const tolerance = getProductTolerance(row.tipoFondo) * 100;
+      const tolerance = getProductTolerance(row.tipoFondo, productsConfig) * 100;
       
       if (dInches > 0 && density > 0 && height > 0) {
         cargaTeorica = height * 0.50671 * (dInches * dInches) * density;
@@ -310,7 +345,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
         associatedDesign
       };
     }).filter(Boolean);
-  }, [filteredData, designRows]);
+  }, [filteredData, designRows, productsConfig]);
 
   // Resumen Estadístico
   const stats = useMemo(() => {
@@ -715,11 +750,11 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
               <th>Pozo</th>
               <th>Polígono</th>
               <th>Diámetro</th>
-              <th>Real (m)</th>
-              <th>Taco (m)</th>
-              <th>Altura Carga (m)</th>
-              <th>Carga Teórica (kg)</th>
-              <th>Carga Real (kg)</th>
+              <th>Long. Real<br />(m)</th>
+              <th>Taco Real<br />(m)</th>
+              <th>Altura<br />Carga (m)</th>
+              <th>Carga<br />Teórica (kg)</th>
+              <th>Carga<br />Total (kg)</th>
               <th>Desviación (kg)</th>
               <th>Desviación (%)</th>
               <th>Tolerancia</th>
@@ -780,7 +815,14 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
                       )}
                     </td>
                     <td>{item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}</td>
-                    <td>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</td>
+                    <td style={checkCriticalTaco(item.diametro, item.taco, tacoConfig) ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : {}}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'center', width: '100%' }}>
+                        {checkCriticalTaco(item.diametro, item.taco, tacoConfig) && (
+                          <AlertTriangle size={12} style={{ color: 'var(--danger)' }} title="¡Alerta de Taco Crítico!" />
+                        )}
+                        <span>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</span>
+                      </div>
+                    </td>
                     <td>{item.alturaCarga.toFixed(2)} m</td>
                     <td>{item.cargaTeorica.toLocaleString('es-CL')} kg</td>
                     <td style={{ fontWeight: '600' }}>

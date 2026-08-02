@@ -9,8 +9,22 @@ import {
   Printer
 } from 'lucide-react';
 import { getRowAlerts } from '../utils/getRowAlerts';
+import { parseDiameterToInches } from './DeviationSection';
 
-function DataTable({ filteredData }) {
+export const checkCriticalTaco = (diamStr, tacoVal, tacoConfigList) => {
+  if (!diamStr || tacoVal === null || tacoVal === undefined || !tacoConfigList) return false;
+  const rowDiamInches = parseDiameterToInches(diamStr);
+  const rule = tacoConfigList.find(c => {
+    const cDiamInches = parseDiameterToInches(c.diameter);
+    return rowDiamInches > 0 && cDiamInches > 0 && Math.abs(rowDiamInches - cDiamInches) < 0.05;
+  });
+  if (rule) {
+    return tacoVal < parseFloat(rule.threshold);
+  }
+  return false;
+};
+
+function DataTable({ filteredData, tacoConfig }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
   const [isPrintingAll, setIsPrintingAll] = useState(false);
@@ -344,7 +358,14 @@ function DataTable({ filteredData }) {
                           <td>{(row.longitudDis !== null && row.longitudDis !== undefined) ? row.longitudDis.toFixed(2) : '-'}</td>
                           <td>{(row.longitudReal !== null && row.longitudReal !== undefined) ? row.longitudReal.toFixed(2) : '-'}</td>
                           <td>{getDeviationBadge(row)}</td>
-                          <td>{(row.taco !== null && row.taco !== undefined) ? row.taco.toFixed(2) : '-'}</td>
+                          <td style={checkCriticalTaco(row.diametro, row.taco, tacoConfig) ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : {}}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'center', width: '100%' }}>
+                              {checkCriticalTaco(row.diametro, row.taco, tacoConfig) && (
+                                <AlertTriangle size={12} style={{ color: 'var(--danger)' }} title="¡Alerta de Taco Crítico!" />
+                              )}
+                              <span>{(row.taco !== null && row.taco !== undefined) ? row.taco.toFixed(2) : '-'}</span>
+                            </div>
+                          </td>
                           <td>
                             {row.agua !== null && row.agua > 0 ? (
                               <span style={{ color: '#60a5fa', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '3px' }}>

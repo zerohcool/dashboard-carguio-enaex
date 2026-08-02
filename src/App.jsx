@@ -22,11 +22,31 @@ import DataTable from './components/DataTable';
 import AlertsSection from './components/AlertsSection';
 import DeviationSection from './components/DeviationSection';
 import ValeConsumoSection from './components/ValeConsumoSection';
+import ConfigSection from './components/ConfigSection';
 import { getRowAlerts } from './utils/getRowAlerts';
 
 import { getRowDateStr } from './utils/dateUtils';
 
 function App() {
+  const [productsConfig, setProductsConfig] = useState([
+    { id: 1, name: 'ANFO', density: 0.77, tolerance: 3 },
+    { id: 2, name: 'Blendex 930', density: 1.00, tolerance: 5 },
+    { id: 3, name: 'Blendex 940', density: 1.20, tolerance: 5 },
+    { id: 4, name: 'Blendex 950', density: 1.32, tolerance: 5 },
+    { id: 5, name: 'Emultex', density: 1.32, tolerance: 3 },
+    { id: 6, name: 'Vertex 930', density: 1.00, tolerance: 5 },
+    { id: 7, name: 'Vertex 940', density: 1.23, tolerance: 5 },
+    { id: 8, name: 'Vertex 950', density: 1.32, tolerance: 5 },
+    { id: 9, name: 'Vertex 970', density: 1.34, tolerance: 5 },
+    { id: 10, name: 'Vertex S', density: 1.29, tolerance: 5 },
+  ]);
+
+  const [tacoConfig, setTacoConfig] = useState([
+    { id: 1, diameter: '12 1/4"', threshold: 5.0 },
+    { id: 2, diameter: '10 5/8"', threshold: 4.0 },
+    { id: 3, diameter: '6 1/2"', threshold: 3.0 },
+  ]);
+
   const [file, setFile] = useState(null);
   const [data, setData] = useState(null);
   const [rawExcelRows, setRawExcelRows] = useState([]);
@@ -1051,10 +1071,28 @@ function App() {
                 </div>
 
                 {/* Dashboard Visualizations */}
-                <DashboardOverview filteredData={filteredData} rawData={data} rawExcelRows={rawExcelRows} theme={theme} />
+                <DashboardOverview 
+                  filteredData={filteredData} 
+                  rawData={data} 
+                  rawExcelRows={rawExcelRows} 
+                  theme={theme} 
+                  productsConfig={productsConfig}
+                  tacoConfig={tacoConfig}
+                />
 
                 {/* Detailed Data Table */}
-                <DataTable filteredData={filteredData} />
+                <DataTable 
+                  filteredData={filteredData} 
+                  tacoConfig={tacoConfig} 
+                />
+
+                {/* Configuration Section for Products and Critical Tacos */}
+                <ConfigSection 
+                  productsConfig={productsConfig} 
+                  setProductsConfig={setProductsConfig}
+                  tacoConfig={tacoConfig}
+                  setTacoConfig={setTacoConfig}
+                />
               </>
             ) : (
               <ValeConsumoSection filteredData={filteredData} file={file} />
