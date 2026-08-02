@@ -130,50 +130,55 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
   const parsePasteData = (text) => {
     if (!text || !text.trim()) return [];
     
-    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
-    if (lines.length < 3) {
-      alert("La tabla pegada no tiene suficientes líneas. Formato esperado:\nFila 1: Nombre de la malla\nFila 2: Encabezados\nFila 3+: Datos");
+    // Preguntar por la malla
+    const mallaName = window.prompt("Ingrese el nombre de la malla para este diseño:", "Malla 33");
+    if (mallaName === null) {
+      // El usuario presionó Cancelar
       return [];
     }
+    const finalMalla = mallaName.trim() || "Malla Sin Nombre";
     
-    const mallaName = lines[0];
-    const headers = lines[1].split('\t').map(h => h.trim().toLowerCase());
-    
-    const colIndices = {
-      profundidad: headers.findIndex(h => h.includes('profundidad')),
-      taco: headers.findIndex(h => h.includes('taco')),
-      camaraAire: headers.findIndex(h => h.includes('cámara de aire') || h.includes('camara de aire') || h.includes('camara') || h.includes('aire')),
-      longitudCarga: headers.findIndex(h => h.includes('longitud de carga') || h.includes('longitud') || h.includes('carga')),
-      tipoExplosivo: headers.findIndex(h => h.includes('tipo de explosivo') || h.includes('tipo') || h.includes('explosivo')),
-      densidad: headers.findIndex(h => h.includes('densidad')),
-      diametro: headers.findIndex(h => h.includes('diámetro') || h.includes('diametro')),
-      kgPozo: headers.findIndex(h => h.includes('kg por pozo') || h.includes('kg') || h.includes('kilos') || h.includes('peso'))
-    };
-    
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
     const parsedRows = [];
     
-    for (let i = 2; i < lines.length; i++) {
-      const parts = lines[i].split('\t').map(p => p.trim());
-      if (parts.length < 2) continue;
+    const safeFloat = (val) => {
+      if (!val) return 0;
+      const clean = val.replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
+      const parsed = parseFloat(clean);
+      return isNaN(parsed) ? 0 : parsed;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const tokens = lines[i].split(/\s+/).map(t => t.trim()).filter(t => t !== '');
+      // Una línea válida de PDF tiene al menos 8 tokens (ej: 15.0 5.0 0.0 10.0 Vertex 70 1.34 10 5/8 767)
+      if (tokens.length < 6) continue;
       
-      const safeFloat = (val) => {
-        if (!val) return 0;
-        const clean = val.replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
-        const parsed = parseFloat(clean);
-        return isNaN(parsed) ? 0 : parsed;
-      };
+      const prof = safeFloat(tokens[0]);
+      const taco = safeFloat(tokens[1]);
+      const camara = safeFloat(tokens[2]);
+      const longCarga = safeFloat(tokens[3]);
+      const kg = safeFloat(tokens[tokens.length - 1]);
       
-      const prof = colIndices.profundidad >= 0 ? safeFloat(parts[colIndices.profundidad]) : 0;
-      const taco = colIndices.taco >= 0 ? safeFloat(parts[colIndices.taco]) : 0;
-      const camara = colIndices.camaraAire >= 0 ? safeFloat(parts[colIndices.camaraAire]) : 0;
-      const longCarga = colIndices.longitudCarga >= 0 ? safeFloat(parts[colIndices.longitudCarga]) : 0;
-      const tipo = colIndices.tipoExplosivo >= 0 ? parts[colIndices.tipoExplosivo] : '';
-      const dens = colIndices.densidad >= 0 ? safeFloat(parts[colIndices.densidad]) : 0;
-      const diam = colIndices.diametro >= 0 ? parts[colIndices.diametro] : '';
-      const kg = colIndices.kgPozo >= 0 ? safeFloat(parts[colIndices.kgPozo]) : 0;
+      // Procesar tokens del medio
+      const remaining = tokens.slice(4, tokens.length - 1);
+      // Buscar índice del token de densidad (ej: 1.34, 0.77, 1.32, etc.)
+      const densityIndex = remaining.findIndex(t => /^(0\.\d+|1\.\d+|2\.\d+)$/.test(t));
+      
+      let tipo = '';
+      let dens = 0;
+      let diam = '';
+      
+      if (densityIndex >= 0) {
+        tipo = remaining.slice(0, densityIndex).join(' ');
+        dens = safeFloat(remaining[densityIndex]);
+        diam = remaining.slice(densityIndex + 1).join(' ');
+      } else {
+        // Fallback si no encuentra el token de densidad flotante
+        tipo = remaining.join(' ');
+      }
       
       parsedRows.push({
-        malla: mallaName,
+        malla: finalMalla,
         profundidad: prof,
         taco: taco,
         camaraAire: camara,
@@ -183,6 +188,10 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
         diametro: diam,
         kgPozo: kg
       });
+    }
+    
+    if (parsedRows.length === 0) {
+      alert("No se pudo extraer ninguna fila de diseño en base al formato de pegado (PDF). Verifique los datos copias.");
     }
     
     return parsedRows;
@@ -506,10 +515,10 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
       <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
         <h3 style={{ fontSize: '1.1rem', fontWeight: '700', margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Clipboard size={18} className="text-primary" />
-          Cargar Tabla de Diseño desde Excel
+          Cargar Tabla de Diseño desde PDF
         </h3>
         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-          Copia una tabla en Excel (Fila 1: Nombre de Malla, Fila 2: Encabezados, Fila 3+: Datos) y pégala aquí abajo. Puedes pegar varias tablas consecutivas.
+          Copia y pega directamente los datos de diseño desde el PDF. Tras pegar o procesar, se te solicitará ingresar el nombre de la malla correspondiente. Puedes acumular múltiples mallas consecutivamente.
         </p>
         
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -527,7 +536,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
               resize: 'vertical',
               color: 'var(--text-primary)'
             }}
-            placeholder="Pegue aquí los datos copiados de Excel..."
+            placeholder="Pegue aquí los datos copiados del PDF (ej: 15.0 5.0 0.0 10.0 Vertex 70 1.34 10 5/8 767)..."
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             onPaste={(e) => {
