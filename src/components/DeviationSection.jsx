@@ -108,7 +108,6 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
   const [inspectingPozo, setInspectingPozo] = useState(null);
   const [expandedPozo, setExpandedPozo] = useState(null);
   const [designRows, setDesignRows] = useState([]);
-  const [pasteText, setPasteText] = useState('');
 
   const handleInspectPozo = (pozoNum) => {
     if (!rawExcelRows || rawExcelRows.length === 0) return;
@@ -127,89 +126,78 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
     }
   };
 
-  const parsePasteData = (text) => {
-    if (!text || !text.trim()) return [];
+  const handleAddMesh = () => {
+    const mallaName = window.prompt("Ingrese el nombre de la nueva malla:");
+    if (!mallaName || !mallaName.trim()) return;
+    const cleanName = mallaName.trim();
     
-    // Preguntar por la malla
-    const mallaName = window.prompt("Ingrese el nombre de la malla para este diseño:", "Malla 33");
-    if (mallaName === null) {
-      // El usuario presionó Cancelar
-      return [];
-    }
-    const finalMalla = mallaName.trim() || "Malla Sin Nombre";
-    
-    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
-    const parsedRows = [];
-    
-    const safeFloat = (val) => {
-      if (!val) return 0;
-      const clean = val.replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
-      const parsed = parseFloat(clean);
-      return isNaN(parsed) ? 0 : parsed;
+    // Crear una fila inicial por defecto para esta malla
+    const newRow = {
+      id: Date.now() + Math.random(),
+      malla: cleanName,
+      profundidad: 15.0,
+      taco: 5.0,
+      camaraAire: 0.0,
+      longitudCarga: 10.0,
+      tipoExplosivo: "Vertex 70",
+      densidad: 1.34,
+      diametro: "10 5/8",
+      kgPozo: 767
     };
+    setDesignRows(prev => [...prev, newRow]);
+  };
 
-    for (let i = 0; i < lines.length; i++) {
-      const tokens = lines[i].split(/\s+/).map(t => t.trim()).filter(t => t !== '');
-      // Una línea válida de PDF tiene al menos 8 tokens (ej: 15.0 5.0 0.0 10.0 Vertex 70 1.34 10 5/8 767)
-      if (tokens.length < 6) continue;
-      
-      const prof = safeFloat(tokens[0]);
-      const taco = safeFloat(tokens[1]);
-      const camara = safeFloat(tokens[2]);
-      const longCarga = safeFloat(tokens[3]);
-      const kg = safeFloat(tokens[tokens.length - 1]);
-      
-      // Procesar tokens del medio
-      const remaining = tokens.slice(4, tokens.length - 1);
-      // Buscar índice del token de densidad (ej: 1.34, 0.77, 1.32, etc.)
-      const densityIndex = remaining.findIndex(t => /^(0\.\d+|1\.\d+|2\.\d+)$/.test(t));
-      
-      let tipo = '';
-      let dens = 0;
-      let diam = '';
-      
-      if (densityIndex >= 0) {
-        tipo = remaining.slice(0, densityIndex).join(' ');
-        dens = safeFloat(remaining[densityIndex]);
-        diam = remaining.slice(densityIndex + 1).join(' ');
-      } else {
-        // Fallback si no encuentra el token de densidad flotante
-        tipo = remaining.join(' ');
+  const handleAddRowToMesh = (mallaName) => {
+    const newRow = {
+      id: Date.now() + Math.random(),
+      malla: mallaName,
+      profundidad: 15.0,
+      taco: 5.0,
+      camaraAire: 0.0,
+      longitudCarga: 10.0,
+      tipoExplosivo: "Vertex 70",
+      densidad: 1.34,
+      diametro: "10 5/8",
+      kgPozo: 767
+    };
+    setDesignRows(prev => [...prev, newRow]);
+  };
+
+  const handleDeleteRow = (id) => {
+    setDesignRows(prev => prev.filter(r => r.id !== id));
+  };
+
+  const handleDeleteMesh = (mallaName) => {
+    if (window.confirm(`¿Seguro que deseas eliminar toda la malla "${mallaName}" y sus diseños asociados?`)) {
+      setDesignRows(prev => prev.filter(r => r.malla !== mallaName));
+    }
+  };
+
+  const handleUpdateRowValue = (id, field, value) => {
+    setDesignRows(prev => prev.map(r => {
+      if (r.id === id) {
+        let parsedVal = value;
+        if (['profundidad', 'taco', 'camaraAire', 'longitudCarga', 'densidad', 'kgPozo'].includes(field)) {
+          const clean = String(value).replace(/,/g, '.').replace(/[^0-9\.\-]/g, '');
+          parsedVal = parseFloat(clean);
+          if (isNaN(parsedVal)) parsedVal = 0;
+        }
+        return { ...r, [field]: parsedVal };
       }
-      
-      parsedRows.push({
-        malla: finalMalla,
-        profundidad: prof,
-        taco: taco,
-        camaraAire: camara,
-        longitudCarga: longCarga,
-        tipoExplosivo: tipo,
-        densidad: dens,
-        diametro: diam,
-        kgPozo: kg
-      });
-    }
-    
-    if (parsedRows.length === 0) {
-      alert("No se pudo extraer ninguna fila de diseño en base al formato de pegado (PDF). Verifique los datos copias.");
-    }
-    
-    return parsedRows;
+      return r;
+    }));
   };
 
-  const handleLoadDesignTable = (textToParse) => {
-    const newRows = parsePasteData(textToParse);
-    if (newRows.length > 0) {
-      setDesignRows(prev => [...prev, ...newRows]);
-      setPasteText('');
-    }
-  };
-
-  const handleClearDesign = () => {
-    if (window.confirm("¿Seguro que deseas limpiar todas las tablas de diseño cargadas?")) {
-      setDesignRows([]);
-    }
-  };
+  const groupedDesigns = useMemo(() => {
+    const groups = {};
+    designRows.forEach(row => {
+      if (!groups[row.malla]) {
+        groups[row.malla] = [];
+      }
+      groups[row.malla].push(row);
+    });
+    return groups;
+  }, [designRows]);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
@@ -511,103 +499,161 @@ function DeviationSection({ filteredData, rawExcelRows, theme }) {
       </div>
 
 
-      {/* Área de Importación desde Portapapeles (Clipboard) */}
+      {/* Sección de Diseño Manual */}
       <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
-        <h3 style={{ fontSize: '1.1rem', fontWeight: '700', margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Clipboard size={18} className="text-primary" />
-          Cargar Tabla de Diseño desde PDF
-        </h3>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-          Copia y pega directamente los datos de diseño desde el PDF. Tras pegar o procesar, se te solicitará ingresar el nombre de la malla correspondiente. Puedes acumular múltiples mallas consecutivamente.
-        </p>
-        
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <textarea
-            className="filter-select"
-            style={{ 
-              width: '100%', 
-              height: '100px', 
-              fontFamily: 'monospace', 
-              fontSize: '0.8rem', 
-              padding: '0.75rem', 
-              borderRadius: '8px', 
-              border: '1px solid var(--border-color)', 
-              background: 'rgba(0,0,0,0.2)',
-              resize: 'vertical',
-              color: 'var(--text-primary)'
-            }}
-            placeholder="Pegue aquí los datos copiados del PDF (ej: 15.0 5.0 0.0 10.0 Vertex 70 1.34 10 5/8 767)..."
-            value={pasteText}
-            onChange={(e) => setPasteText(e.target.value)}
-            onPaste={(e) => {
-              const pastedText = e.clipboardData.getData('text');
-              if (pastedText) {
-                setTimeout(() => handleLoadDesignTable(pastedText), 100);
-              }
-            }}
-          />
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button 
-              className="btn btn-primary"
-              style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem' }}
-              onClick={() => handleLoadDesignTable(pasteText)}
-              disabled={!pasteText.trim()}
-            >
-              Procesar Texto Pegado
-            </button>
-            {designRows.length > 0 && (
-              <button 
-                className="btn btn-secondary"
-                style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem', borderColor: 'var(--danger)', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-                onClick={handleClearDesign}
-              >
-                <Trash2 size={14} /> Limpiar Tablas de Diseño
-              </button>
-            )}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              📐 Configuración de Datos de Diseño
+            </h3>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '0.25rem 0 0 0' }}>
+              Crea tablas de diseño para tus mallas y edita sus parámetros directamente en las celdas.
+            </p>
           </div>
+          <button 
+            className="btn btn-primary"
+            style={{ padding: '0.5rem 1.25rem', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+            onClick={handleAddMesh}
+          >
+            ➕ Agregar Diseño por Malla
+          </button>
         </div>
-      </div>
 
-      {/* Visualización de las Tablas de Diseño Cargadas */}
-      {designRows.length > 0 && (
-        <div className="table-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.25rem' }}>
-          <h4 style={{ fontSize: '0.95rem', fontWeight: '700', margin: '0 0 0.75rem 0', color: 'var(--text-primary)' }}>
-            📐 Tablas de Diseño Acumuladas ({designRows.length} registros)
-          </h4>
-          <div className="table-wrapper" style={{ maxHeight: '250px', overflowY: 'auto', margin: 0 }}>
-            <table className="data-table" style={{ width: '100%' }}>
-              <thead>
-                <tr style={{ background: 'rgba(0,0,0,0.3)' }}>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Malla</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Profundidad (m)</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Taco (m)</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Cámara de aire (m)</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Long. Carga (m)</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Tipo Explosivo</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Densidad (g/cc)</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Diámetro</th>
-                  <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Kg por pozo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {designRows.map((d, i) => (
-                  <tr key={i} style={{ fontSize: '0.8rem' }}>
-                    <td style={{ padding: '0.4rem 0.5rem', fontWeight: '600' }}>{d.malla}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.profundidad.toFixed(2)}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.taco.toFixed(2)}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.camaraAire.toFixed(2)}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.longitudCarga.toFixed(2)}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.tipoExplosivo || '-'}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.densidad.toFixed(2)}</td>
-                    <td style={{ padding: '0.4rem 0.5rem' }}>{d.diametro}</td>
-                    <td style={{ padding: '0.4rem 0.5rem', fontWeight: '600' }}>{d.kgPozo.toFixed(0)} kg</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {Object.keys(groupedDesigns).length === 0 ? (
+          <div style={{ padding: '2rem', textAlign: 'center', border: '1px dashed var(--border-color)', borderRadius: '8px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            No hay diseños configurados. Presiona "Agregar Diseño por Malla" para comenzar.
           </div>
-        </div>
-      )}
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+            {Object.keys(groupedDesigns).map(mallaName => {
+              const rows = groupedDesigns[mallaName];
+              return (
+                <div key={mallaName} className="glass-panel" style={{ padding: '1.25rem', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.05)', background: 'rgba(0,0,0,0.1)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <span style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--primary)' }}>
+                      Malla: {mallaName}
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button 
+                        className="btn btn-primary"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.2rem' }}
+                        onClick={() => handleAddRowToMesh(mallaName)}
+                      >
+                        ➕ Agregar Fila
+                      </button>
+                      <button 
+                        className="btn btn-secondary"
+                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.75rem', borderColor: 'var(--danger)', color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}
+                        onClick={() => handleDeleteMesh(mallaName)}
+                      >
+                        🗑️ Eliminar Malla
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="table-wrapper" style={{ margin: 0, overflowX: 'auto' }}>
+                    <table className="data-table" style={{ width: '100%' }}>
+                      <thead>
+                        <tr style={{ background: 'rgba(0,0,0,0.3)' }}>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Profundidad (m)</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Taco (m)</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Cámara Aire (m)</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Long. Carga (m)</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Explosivo</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Densidad (g/cc)</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Diámetro</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem' }}>Kg por Pozo</th>
+                          <th style={{ fontSize: '0.75rem', padding: '0.5rem', width: '50px' }}>Acción</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((row) => (
+                          <tr key={row.id}>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
+                                value={row.profundidad}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'profundidad', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
+                                value={row.taco}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'taco', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
+                                value={row.camaraAire}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'camaraAire', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
+                                value={row.longitudCarga}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'longitudCarga', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', fontSize: '0.8rem' }}
+                                value={row.tipoExplosivo}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'tipoExplosivo', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
+                                value={row.densidad}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'densidad', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem' }}
+                                value={row.diametro}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'diametro', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem' }}>
+                              <input 
+                                type="text"
+                                style={{ width: '100%', padding: '0.35rem', borderRadius: '4px', border: '1px solid var(--border-color)', background: 'rgba(0,0,0,0.2)', color: 'inherit', textAlign: 'center', fontSize: '0.8rem', fontWeight: 'bold' }}
+                                value={row.kgPozo}
+                                onChange={(e) => handleUpdateRowValue(row.id, 'kgPozo', e.target.value)}
+                              />
+                            </td>
+                            <td style={{ padding: '0.25rem', textAlign: 'center' }}>
+                              <button 
+                                className="btn btn-secondary" 
+                                style={{ padding: '0.35rem', minWidth: 'auto', borderColor: 'var(--danger)', color: 'var(--danger)', display: 'inline-flex', alignItems: 'center' }}
+                                onClick={() => handleDeleteRow(row.id)}
+                                title="Eliminar Fila"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Pagination Controls */}
       {totalPages > 1 && (
