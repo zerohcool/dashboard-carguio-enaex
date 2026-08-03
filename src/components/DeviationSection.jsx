@@ -604,21 +604,6 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
         </div>
       </div>
 
-      {/* Gráfico de Longitud Real vs Diseñada */}
-      <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
-        <div className="chart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <h3 className="chart-title" style={{ fontSize: '1.1rem', fontWeight: '700', margin: 0 }}>
-            Longitud Real vs. Diseñada (Página {currentPage} - {paginatedData.length} pozos)
-          </h3>
-        </div>
-        <div className="chart-container" style={{ height: '300px', position: 'relative' }}>
-          <Line 
-            data={lengthChartData} 
-            options={lengthChartOptions} 
-          />
-        </div>
-      </div>
-
 
       {/* Sección de Diseño Manual (Ocultada temporalmente por solicitud del usuario)
       <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
@@ -890,26 +875,22 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
                         <span className="tooltip-text">{`Subida lineal ${subidaLineal.toFixed(1)} kg x mt`}</span>
                       )}
                     </td>
-                    <td className="tooltip-container">
+                    <td>
                       {item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}
-                      <span className="tooltip-text">Longitud según lo ingresado en OpitBlast</span>
                     </td>
-                    <td className="tooltip-container" style={checkCriticalTaco(item.diametro, item.taco, tacoConfig) ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : {}}>
+                    <td style={checkCriticalTaco(item.diametro, item.taco, tacoConfig) ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : {}}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'center', width: '100%' }}>
                         {checkCriticalTaco(item.diametro, item.taco, tacoConfig) && (
                           <AlertTriangle size={12} style={{ color: 'var(--danger)' }} title="¡Alerta de Taco Crítico!" />
                         )}
                         <span>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</span>
                       </div>
-                      <span className="tooltip-text">Taco según lo ingresado en OpitBlast</span>
                     </td>
-                    <td className="tooltip-container">
+                    <td>
                       {item.alturaCarga.toFixed(2)} m
-                      <span className="tooltip-text">Long. Real - Taco Real</span>
                     </td>
-                    <td className="tooltip-container">
+                    <td>
                       {item.cargaTeorica.toLocaleString('es-CL')} kg
-                      <span className="tooltip-text">Altura de carga * Kilos x metro</span>
                     </td>
                     <td style={{ fontWeight: '600' }}>
                       {item.cargaReal.toLocaleString('es-CL')} kg
@@ -1021,6 +1002,21 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
             })}
           </tbody>
         </table>
+      </div>
+
+      {/* Gráfico de Longitud Real vs Diseñada */}
+      <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
+        <div className="chart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <h3 className="chart-title" style={{ fontSize: '1.1rem', fontWeight: '700', margin: 0 }}>
+            Longitud Real vs. Diseñada (Página {currentPage} - {paginatedData.length} pozos)
+          </h3>
+        </div>
+        <div className="chart-container" style={{ height: '300px', position: 'relative' }}>
+          <Line 
+            data={lengthChartData} 
+            options={lengthChartOptions} 
+          />
+        </div>
       </div>
 
       {/* Modal Inspector de Fila Original desde Desviaciones */}
