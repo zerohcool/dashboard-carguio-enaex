@@ -47,6 +47,8 @@ function App() {
     { id: 3, diameter: '6 1/2"', threshold: 3.0 },
   ]);
 
+  const [showConfigs, setShowConfigs] = useState(false);
+
   const [file, setFile] = useState(null);
   const [data, setData] = useState(null);
   const [rawExcelRows, setRawExcelRows] = useState([]);
@@ -1086,13 +1088,35 @@ function App() {
                   tacoConfig={tacoConfig} 
                 />
 
+                {/* Botón para ver/ocultar configuración */}
+                <div className="no-print" style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem', marginBottom: '1rem' }}>
+                  <button 
+                    className="btn btn-secondary"
+                    style={{ 
+                      display: 'inline-flex', 
+                      alignItems: 'center', 
+                      gap: '0.5rem', 
+                      padding: '0.6rem 1.25rem', 
+                      fontSize: '0.85rem', 
+                      fontWeight: '600',
+                      borderRadius: '8px'
+                    }}
+                    onClick={() => setShowConfigs(prev => !prev)}
+                  >
+                    ⚙️ {showConfigs ? 'Ocultar Ajustes de Productos y Tacos Críticos' : 'Ver Ajustes de Productos y Tacos Críticos'}
+                  </button>
+                </div>
+
                 {/* Configuration Section for Products and Critical Tacos */}
-                <ConfigSection 
-                  productsConfig={productsConfig} 
-                  setProductsConfig={setProductsConfig}
-                  tacoConfig={tacoConfig}
-                  setTacoConfig={setTacoConfig}
-                />
+                {showConfigs && (
+                  <ConfigSection 
+                    productsConfig={productsConfig} 
+                    setProductsConfig={setProductsConfig}
+                    tacoConfig={tacoConfig}
+                    setTacoConfig={setTacoConfig}
+                    theme={theme}
+                  />
+                )}
               </>
             ) : (
               <ValeConsumoSection filteredData={filteredData} file={file} />

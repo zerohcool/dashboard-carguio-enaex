@@ -331,6 +331,7 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
         poligono: row.poligono,
         diametro: row.diametro || '(vacío)',
         longitudReal: row.longitudReal,
+        longitudDis: row.longitudDis,
         taco: row.taco,
         alturaCarga: height,
         explosivo: row.tipoFondo || '(vacío)',
@@ -461,6 +462,54 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
     }
   }), [textColor, gridColor, tooltipBg, tooltipText, tooltipBorder, isLight]);
 
+  const lengthChartData = useMemo(() => {
+    const labels = paginatedData.map(item => `P-${item.pozo}`);
+    const realData = paginatedData.map(item => item.longitudReal);
+    const disData = paginatedData.map(item => item.longitudDis);
+
+    return {
+      labels,
+      datasets: [
+        {
+          label: 'Longitud Real (m)',
+          data: realData,
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          borderWidth: 2,
+          pointRadius: 3,
+          pointHoverRadius: 6,
+          fill: true,
+          tension: 0.2
+        },
+        {
+          label: 'Longitud Dis. (m)',
+          data: disData,
+          borderColor: '#3b82f6',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 5],
+          pointRadius: 2,
+          pointHoverRadius: 4,
+          tension: 0.1
+        }
+      ]
+    };
+  }, [paginatedData]);
+
+  const lengthChartOptions = useMemo(() => ({
+    ...chartOptions,
+    scales: {
+      ...chartOptions.scales,
+      y: {
+        ...chartOptions.scales.y,
+        title: {
+          ...chartOptions.scales.y.title,
+          text: 'Metros (m)'
+        }
+      }
+    }
+  }), [chartOptions]);
+
   if (deviationData.length === 0) {
     return (
       <section className="glass-panel no-print" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
@@ -551,6 +600,21 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
           <Line 
             data={chartData} 
             options={chartOptions} 
+          />
+        </div>
+      </div>
+
+      {/* Gráfico de Longitud Real vs Diseñada */}
+      <div className="chart-card glass-panel" style={{ marginTop: '1.5rem', marginBottom: '1.5rem', padding: '1.5rem', background: 'rgba(255,255,255,0.01)' }}>
+        <div className="chart-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <h3 className="chart-title" style={{ fontSize: '1.1rem', fontWeight: '700', margin: 0 }}>
+            Longitud Real vs. Diseñada (Página {currentPage} - {paginatedData.length} pozos)
+          </h3>
+        </div>
+        <div className="chart-container" style={{ height: '300px', position: 'relative' }}>
+          <Line 
+            data={lengthChartData} 
+            options={lengthChartOptions} 
           />
         </div>
       </div>
@@ -750,10 +814,22 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
               <th>Pozo</th>
               <th>Polígono</th>
               <th>Diámetro</th>
-              <th>Long. Real<br />(m)</th>
-              <th>Taco Real<br />(m)</th>
-              <th>Altura<br />Carga (m)</th>
-              <th>Carga<br />Teórica (kg)</th>
+              <th className="tooltip-container" style={{ cursor: 'help' }}>
+                Long. Real<br />(m)
+                <span className="tooltip-text">Longitud según lo ingresado en OpitBlast</span>
+              </th>
+              <th className="tooltip-container" style={{ cursor: 'help' }}>
+                Taco Real<br />(m)
+                <span className="tooltip-text">Taco según lo ingresado en OpitBlast</span>
+              </th>
+              <th className="tooltip-container" style={{ cursor: 'help' }}>
+                Altura<br />Carga (m)
+                <span className="tooltip-text">Long. Real - Taco Real</span>
+              </th>
+              <th className="tooltip-container" style={{ cursor: 'help' }}>
+                Carga<br />Teórica (kg)
+                <span className="tooltip-text">Altura de carga * Kilos x metro</span>
+              </th>
               <th>Carga<br />Total (kg)</th>
               <th>Desviación (kg)</th>
               <th>Desviación (%)</th>
@@ -814,17 +890,27 @@ function DeviationSection({ filteredData, rawExcelRows, theme, productsConfig, t
                         <span className="tooltip-text">{`Subida lineal ${subidaLineal.toFixed(1)} kg x mt`}</span>
                       )}
                     </td>
-                    <td>{item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}</td>
-                    <td style={checkCriticalTaco(item.diametro, item.taco, tacoConfig) ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : {}}>
+                    <td className="tooltip-container">
+                      {item.longitudReal !== null ? `${item.longitudReal.toFixed(2)} m` : '-'}
+                      <span className="tooltip-text">Longitud según lo ingresado en OpitBlast</span>
+                    </td>
+                    <td className="tooltip-container" style={checkCriticalTaco(item.diametro, item.taco, tacoConfig) ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : {}}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'center', width: '100%' }}>
                         {checkCriticalTaco(item.diametro, item.taco, tacoConfig) && (
                           <AlertTriangle size={12} style={{ color: 'var(--danger)' }} title="¡Alerta de Taco Crítico!" />
                         )}
                         <span>{item.taco !== null ? `${item.taco.toFixed(2)} m` : '-'}</span>
                       </div>
+                      <span className="tooltip-text">Taco según lo ingresado en OpitBlast</span>
                     </td>
-                    <td>{item.alturaCarga.toFixed(2)} m</td>
-                    <td>{item.cargaTeorica.toLocaleString('es-CL')} kg</td>
+                    <td className="tooltip-container">
+                      {item.alturaCarga.toFixed(2)} m
+                      <span className="tooltip-text">Long. Real - Taco Real</span>
+                    </td>
+                    <td className="tooltip-container">
+                      {item.cargaTeorica.toLocaleString('es-CL')} kg
+                      <span className="tooltip-text">Altura de carga * Kilos x metro</span>
+                    </td>
                     <td style={{ fontWeight: '600' }}>
                       {item.cargaReal.toLocaleString('es-CL')} kg
                       <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: '400', marginTop: '0.1rem' }}>

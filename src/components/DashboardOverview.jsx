@@ -631,7 +631,7 @@ function DashboardOverview({ filteredData, rawData, rawExcelRows, theme, product
       />
 
       {/* Charts Grid */}
-      <section className="charts-grid">
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
         
         {/* Chart 1: Explosivos por Polígono */}
         <div className="chart-card glass-panel">
@@ -646,28 +646,6 @@ function DashboardOverview({ filteredData, rawData, rawExcelRows, theme, product
                 plugins: {
                   ...chartOptions.plugins,
                   title: { display: false }
-                }
-              }} 
-            />
-          </div>
-        </div>
-
-        {/* Chart 2: Muestra de Pozos Real vs Diseñado */}
-        <div className="chart-card glass-panel">
-          <div className="chart-header">
-            <h3 className="chart-title">Longitud Real vs. Diseñada (Muestra primeros 50 pozos)</h3>
-          </div>
-          <div className="chart-container">
-            <Line 
-              data={lengthComparisonChart} 
-              options={{
-                ...chartOptions,
-                scales: {
-                  ...chartOptions.scales,
-                  y: {
-                    ...chartOptions.scales.y,
-                    title: { display: true, text: 'Metros', color: '#9ca3af' }
-                  }
                 }
               }} 
             />

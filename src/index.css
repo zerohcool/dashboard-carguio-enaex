@@ -94,22 +94,22 @@ body.light-theme .upload-zone:hover {
 body.light-theme .search-input {
   background: rgba(0, 0, 0, 0.01) !important;
   color: var(--text-primary) !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
+  border-color: rgba(0, 0, 0, 0.32) !important;
 }
 
 body.light-theme .search-input::placeholder {
-  color: #718096 !important;
+  color: #5a6270 !important;
 }
 
 body.light-theme .filter-select {
   background: #ffffff !important;
   color: var(--text-primary) !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
+  border-color: rgba(0, 0, 0, 0.32) !important;
 }
 
 body.light-theme .file-info-bar {
   background: #ffffff !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
+  border-color: rgba(0, 0, 0, 0.32) !important;
 }
 
 body.light-theme .kpi-card {
@@ -124,7 +124,7 @@ body.light-theme .kpi-detail {
 body.light-theme .page-btn {
   background: #ffffff !important;
   color: var(--text-primary) !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
+  border-color: rgba(0, 0, 0, 0.32) !important;
 }
 
 body.light-theme .page-btn:disabled {
@@ -135,11 +135,11 @@ body.light-theme .page-btn:disabled {
 body.light-theme .btn-secondary {
   background: #ffffff !important;
   color: var(--text-primary) !important;
-  border-color: rgba(0, 0, 0, 0.15) !important;
+  border-color: rgba(0, 0, 0, 0.32) !important;
 }
 
 body.light-theme .btn-secondary:hover {
-  background: #f7fafc !important;
+  background: #f1f5f9 !important;
 }
 
 * {
