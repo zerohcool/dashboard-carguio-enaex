@@ -631,7 +631,7 @@ function DashboardOverview({ filteredData, rawData, rawExcelRows, theme, product
       />
 
       {/* Charts Grid */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+      <section className="no-print" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
         
         {/* Chart 1: Explosivos por Polígono */}
         <div className="chart-card glass-panel">
