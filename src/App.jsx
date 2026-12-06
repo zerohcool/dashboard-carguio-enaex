@@ -56,7 +56,7 @@ function App() {
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'vale'
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [draggingType, setDraggingType] = useState(null); // null, 'datawall', 'final_review'
+  const [isDragging, setIsDragging] = useState(false);
   const [allLoadedData, setAllLoadedData] = useState(null);
   const [allRawExcelRows, setAllRawExcelRows] = useState([]);
   const [availableDates, setAvailableDates] = useState([]);
@@ -110,16 +110,35 @@ function App() {
 
   const handlePrintPDF = () => {
     const originalTitle = document.title;
+    const savedScrollY = window.scrollY;
     document.title = getPDFTitle();
-    window.print();
-    setTimeout(() => {
+
+    // Subir al inicio antes de imprimir para evitar cualquier desfase visual por scroll
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+
+    const cleanup = () => {
       document.title = originalTitle;
-    }, 150);
+      window.scrollTo({ top: savedScrollY, left: 0, behavior: 'instant' });
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+        setTimeout(() => {
+          if (document.title !== originalTitle) {
+            cleanup();
+          }
+        }, 500);
+      });
+    });
   };
 
   const handlePrintRawExcel = () => {
     if (!rawExcelRows || rawExcelRows.length === 0) return;
     
+    const savedScrollY = window.scrollY;
     const rootEl = document.getElementById('root');
     if (rootEl) {
       rootEl.classList.add('printing-raw-excel');
@@ -129,6 +148,9 @@ function App() {
     const fontSize = numCols > 30 ? '4.5pt' : numCols > 15 ? '6pt' : '8pt';
     const padding = numCols > 30 ? '1px 0.5px' : numCols > 15 ? '3px 1.5px' : '6px 4px';
     
+    const existingStyle = document.getElementById('raw-excel-print-style');
+    if (existingStyle) existingStyle.remove();
+
     const style = document.createElement('style');
     style.id = 'raw-excel-print-style';
     style.innerHTML = `
@@ -144,12 +166,15 @@ function App() {
         #root.printing-raw-excel .whatsapp-float {
           display: none !important;
         }
-        body, html, #root.printing-raw-excel {
+        html, body, body.light-theme, #root.printing-raw-excel, #root.printing-raw-excel .app-shell {
           background: #ffffff !important;
+          background-image: none !important;
           color: #000000 !important;
           margin: 0 !important;
           padding: 0 !important;
           width: 100% !important;
+          min-height: auto !important;
+          min-block-size: auto !important;
           height: auto !important;
           overflow: visible !important;
         }
@@ -173,6 +198,12 @@ function App() {
           border-collapse: collapse !important;
           table-layout: auto !important;
         }
+        .raw-excel-print-table thead {
+          display: table-header-group !important;
+        }
+        .raw-excel-print-table tr {
+          break-inside: avoid !important;
+        }
         .raw-excel-print-table th {
           background: #f1f5f9 !important;
           color: #1e293b !important;
@@ -183,6 +214,8 @@ function App() {
           border: 0.5px solid #94a3b8 !important;
           text-align: center !important;
           white-space: nowrap !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
         }
         .raw-excel-print-table td {
           font-family: Arial, Helvetica, sans-serif !important;
@@ -200,15 +233,30 @@ function App() {
     const originalTitle = document.title;
     document.title = `Planilla_Original_${file?.name ? file.name.replace(/\.[^/.]+$/, "") : 'Excel'}`;
 
-    setTimeout(() => {
-      window.print();
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+
+    const cleanup = () => {
       if (rootEl) {
         rootEl.classList.remove('printing-raw-excel');
       }
       document.title = originalTitle;
       const styleEl = document.getElementById('raw-excel-print-style');
       if (styleEl) styleEl.remove();
-    }, 80);
+      window.scrollTo({ top: savedScrollY, left: 0, behavior: 'instant' });
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+        setTimeout(() => {
+          if (document.getElementById('raw-excel-print-style')) {
+            cleanup();
+          }
+        }, 500);
+      });
+    });
   };
 
   const handleSelectDate = (selectedDateStr) => {
@@ -237,37 +285,38 @@ function App() {
     setShowDateSelector(false);
   };
 
-  const handleDragOver = (e, type) => {
+  const handleDragOver = (e) => {
     e.preventDefault();
-    setDraggingType(type);
+    setIsDragging(true);
   };
 
   const handleDragLeave = () => {
-    setDraggingType(null);
+    setIsDragging(false);
   };
 
-  const handleDrop = (e, type) => {
+  const handleDrop = (e) => {
     e.preventDefault();
-    setDraggingType(null);
+    setIsDragging(false);
     const files = e.dataTransfer.files;
     if (files.length > 0) {
       const droppedFile = files[0];
       if (droppedFile.name.endsWith('.xlsx') || droppedFile.name.endsWith('.xls')) {
-        parseExcel(droppedFile, type);
+        parseExcel(droppedFile);
       } else {
         setError('Por favor, selecciona un archivo Excel válido (.xlsx o .xls).');
       }
     }
   };
 
-  const handleFileChange = (e, type) => {
+  const handleFileChange = (e) => {
     const files = e.target.files;
     if (files.length > 0) {
-      parseExcel(files[0], type);
+      parseExcel(files[0]);
     }
+    e.target.value = '';
   };
 
-  const parseExcel = (fileObject, type) => {
+  const parseExcel = (fileObject) => {
     setLoading(true);
     setError(null);
     const reader = new FileReader();
@@ -292,16 +341,13 @@ function App() {
           throw new Error('El archivo Excel está vacío.');
         }
 
-        // Validación de formato cruzado
+        // Validación de formato Final Review
         const firstRowKeys = Object.keys(jsonData[0] || {});
-        const hasDatawallIndicator = firstRowKeys.some(k => k === 'Carga fondo' || k === 'Carga columna' || k === 'ID Prima' || k === 'Polígono');
+        const hasLegacyFormat = firstRowKeys.some(k => k === 'Carga fondo' || k === 'Carga columna' || k === 'ID Prima' || k === 'Polígono');
         const hasFinalReviewIndicator = firstRowKeys.some(k => k === 'Carga total (kg)' || k === 'Carga fondo (kg)' || k === 'Malla');
 
-        if (type === 'datawall' && hasFinalReviewIndicator) {
-          throw new Error('Formato Incorrecto: Has intentado cargar una planilla de "Final Review" en la sección de "DataWall". Por favor, cárgala en el lado derecho.');
-        }
-        if (type === 'final_review' && hasDatawallIndicator) {
-          throw new Error('Formato Incorrecto: Has intentado cargar una planilla de "DataWall" en la sección de "Final Review". Por favor, cárgala en el lado izquierdo.');
+        if (hasLegacyFormat && !hasFinalReviewIndicator) {
+          throw new Error('Formato no soportado: La planilla cargada corresponde a un formato antiguo que ya no se utiliza. Por favor, carga una planilla en formato "Final Review".');
         }
 
         // Helper para convertir valores numéricos de forma segura
@@ -320,78 +366,42 @@ function App() {
           return isNaN(parsed) ? null : parsed;
         };
 
-        // Mapear cada fila a una clave uniforme
+        // Mapear cada fila del formato Final Review a una clave uniforme
         const normalized = jsonData.map((row, index) => {
-          if (type === 'final_review') {
-            const cFondo = safeFloat(row['Carga fondo (kg)']);
-            const cColumna = safeFloat(row['Carga columna (kg)']);
-            const cTotal = row['Carga total (kg)'] !== null && row['Carga total (kg)'] !== undefined 
-              ? safeFloat(row['Carga total (kg)']) 
-              : ((cFondo || 0) + (cColumna || 0));
+          const cFondo = safeFloat(row['Carga fondo (kg)']);
+          const cColumna = safeFloat(row['Carga columna (kg)']);
+          const cTotal = row['Carga total (kg)'] !== null && row['Carga total (kg)'] !== undefined 
+            ? safeFloat(row['Carga total (kg)']) 
+            : ((cFondo || 0) + (cColumna || 0));
 
-            return {
-              id: row['#'] || index + 1,
-              fecha: row['Fecha'] || null,
-              fase: row['Fase'] !== null && row['Fase'] !== undefined ? String(row['Fase']).trim() : null,
-              banco: row['Banco'] !== null && row['Banco'] !== undefined ? String(row['Banco']).trim() : null,
-              pozo: row['N° Pozo'] !== null && row['N° Pozo'] !== undefined ? String(row['N° Pozo']).trim() : null,
-              poligono: row['Malla'] !== null && row['Malla'] !== undefined ? String(row['Malla']).trim() : '',
-              diametro: row['Diámetro'] !== null && row['Diámetro'] !== undefined ? String(row['Diámetro']).trim() : null,
-              longitudDis: safeFloat(row['Long. D (m)']),
-              longitudReal: safeFloat(row['Long. R (m)']),
-              longitudSAcotar: safeFloat(row['Long. S/Acotar (m)']),
-              taco: safeFloat(row['Taco (m)']),
-              agua: safeFloat(row['Agua (m)']),
-              temperatura: row['Temp.'] !== null && row['Temp.'] !== undefined ? String(row['Temp.']).trim() : null,
-              nPrimas: safeInt(row['N° primas']),
-              idPrima: null, // No existe en Final Review
-              cargaFondo: cFondo,
-              tipoFondo: row['Tipo Fondo'] !== null && row['Tipo Fondo'] !== undefined ? String(row['Tipo Fondo']).trim() : null,
-              camionFondo: row['Camión Fondo'] !== null && row['Camión Fondo'] !== undefined ? String(row['Camión Fondo']).trim() : null,
-              cargaColumna: cColumna,
-              tipoColumna: row['Tipo Columna'] !== null && row['Tipo Columna'] !== undefined ? String(row['Tipo Columna']).trim() : null,
-              camionColumna: row['Camión Columna'] !== null && row['Camión Columna'] !== undefined ? String(row['Camión Columna']).trim() : null,
-              operador: row['Operador'] !== null && row['Operador'] !== undefined ? String(row['Operador']).trim() : null,
-              denInSitu: safeFloat(row['Den. in situ']),
-              comentarios: row['Comentarios'] !== null && row['Comentarios'] !== undefined ? String(row['Comentarios']).trim() : null,
-              fotos: null, // No existe en Final Review
-              cargaTotal: cTotal,
-            };
-          } else {
-            // DataWall parsing (default)
-            const cFondo = safeFloat(row['Carga fondo']);
-            const cColumna = safeFloat(row['Carga columna']);
-            const cTotal = (cFondo || 0) + (cColumna || 0);
-
-            return {
-              id: row['.'] || row['ID'] || index + 1,
-              fecha: row['Fecha Carguío Adelanto'] || null,
-              fase: row['Fase'] !== null && row['Fase'] !== undefined ? String(row['Fase']).trim() : null,
-              banco: row['Banco'] !== null && row['Banco'] !== undefined ? String(row['Banco']).trim() : null,
-              pozo: row['N° Pozo'] !== null && row['N° Pozo'] !== undefined ? String(row['N° Pozo']).trim() : null,
-              poligono: row['Polígono'] !== null && row['Polígono'] !== undefined ? String(row['Polígono']).trim() : '',
-              diametro: row['Diametro'] !== null && row['Diametro'] !== undefined ? String(row['Diametro']).trim() : null,
-              longitudDis: safeFloat(row['Longitud Dis. [m]']),
-              longitudReal: safeFloat(row['Longitud Real [m]']),
-              longitudSAcotar: safeFloat(row['Longitud S/Acotar [m]']),
-              taco: safeFloat(row['Taco (m)']),
-              agua: safeFloat(row['Agua (m)']),
-              temperatura: row['Temperatura'] !== null && row['Temperatura'] !== undefined ? String(row['Temperatura']).trim() : null,
-              nPrimas: safeInt(row['N° Primas']),
-              idPrima: row['ID Prima'] !== null && row['ID Prima'] !== undefined ? String(row['ID Prima']).trim() : null,
-              cargaFondo: cFondo,
-              tipoFondo: row['Tipo'] !== null && row['Tipo'] !== undefined ? String(row['Tipo']).trim() : null,
-              camionFondo: row['Camion'] !== null && row['Camion'] !== undefined ? String(row['Camion']).trim() : null,
-              cargaColumna: cColumna,
-              tipoColumna: row['Tipo.'] !== null && row['Tipo.'] !== undefined ? String(row['Tipo.']).trim() : null,
-              camionColumna: row['Camion.'] !== null && row['Camion.'] !== undefined ? String(row['Camion.']).trim() : null,
-              operador: row['Operador'] !== null && row['Operador'] !== undefined ? String(row['Operador']).trim() : null,
-              denInSitu: safeFloat(row['Den. in situ']),
-              comentarios: row['Comentarios'] !== null && row['Comentarios'] !== undefined ? String(row['Comentarios']).trim() : null,
-              fotos: row['Fotos'] !== null && row['Fotos'] !== undefined ? String(row['Fotos']).trim() : null,
-              cargaTotal: cTotal,
-            };
-          }
+          return {
+            id: row['#'] || index + 1,
+            fecha: row['Fecha'] || null,
+            fase: row['Fase'] !== null && row['Fase'] !== undefined ? String(row['Fase']).trim() : null,
+            banco: row['Banco'] !== null && row['Banco'] !== undefined ? String(row['Banco']).trim() : null,
+            pozo: row['N° Pozo'] !== null && row['N° Pozo'] !== undefined ? String(row['N° Pozo']).trim() : null,
+            poligono: row['Malla'] !== null && row['Malla'] !== undefined ? String(row['Malla']).trim() : '',
+            diametro: row['Diámetro'] !== null && row['Diámetro'] !== undefined ? String(row['Diámetro']).trim() : null,
+            longitudDis: safeFloat(row['Long. D (m)']),
+            longitudReal: safeFloat(row['Long. R (m)']),
+            longitudSAcotar: safeFloat(row['Long. S/Acotar (m)']),
+            taco: safeFloat(row['Taco (m)']),
+            agua: safeFloat(row['Agua (m)']),
+            temperatura: row['Temp.'] !== null && row['Temp.'] !== undefined ? String(row['Temp.']).trim() : null,
+            nPrimas: safeInt(row['N° primas']),
+            idPrima: null,
+            cargaFondo: cFondo,
+            tipoFondo: row['Tipo Fondo'] !== null && row['Tipo Fondo'] !== undefined ? String(row['Tipo Fondo']).trim() : null,
+            camionFondo: row['Camión Fondo'] !== null && row['Camión Fondo'] !== undefined ? String(row['Camión Fondo']).trim() : null,
+            cargaColumna: cColumna,
+            tipoColumna: row['Tipo Columna'] !== null && row['Tipo Columna'] !== undefined ? String(row['Tipo Columna']).trim() : null,
+            camionColumna: row['Camión Columna'] !== null && row['Camión Columna'] !== undefined ? String(row['Camión Columna']).trim() : null,
+            operador: row['Operador'] !== null && row['Operador'] !== undefined ? String(row['Operador']).trim() : null,
+            denInSitu: safeFloat(row['Den. in situ']),
+            comentarios: row['Comentarios'] !== null && row['Comentarios'] !== undefined ? String(row['Comentarios']).trim() : null,
+            fotos: null,
+            cargaTotal: cTotal,
+          };
         });
 
         // Limpieza: conservar la fila si contiene al menos 3 datos de carguío significativo
@@ -626,7 +636,7 @@ function App() {
   };
 
   return (
-    <div className={`tab-${activeTab}`}>
+    <div className={`app-shell tab-${activeTab}`}>
       <header className="app-header">
         <div className="header-content">
           <div className="logo-section" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -835,59 +845,39 @@ function App() {
           </div>
         )}
 
-        {/* Load Excel Section */}
+        {/* Load Excel Section — Final Review only */}
         {!data && !loading && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem', marginTop: '1rem' }}>
-            {/* Card 1: DataWall */}
+          <section className="upload-section" aria-label="Carga de Planilla Final Review">
             <div 
-              className={`upload-zone glass-panel ${draggingType === 'datawall' ? 'dragging' : ''}`}
-              onDragOver={(e) => handleDragOver(e, 'datawall')}
+              className={`upload-zone upload-zone--single glass-panel ${isDragging ? 'dragging' : ''}`}
+              onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
-              onDrop={(e) => handleDrop(e, 'datawall')}
-              style={{ minHeight: '320px', padding: '2rem 1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}
+              onDrop={handleDrop}
             >
-              <FileUp className="upload-icon" style={{ color: 'var(--primary)' }} />
-              <h2 className="upload-title" style={{ fontSize: '1.25rem', marginTop: '1rem' }}>Planilla DataWall</h2>
-              <p className="upload-subtitle" style={{ fontSize: '0.8rem', minHeight: '4rem', margin: '0.5rem 0 1.5rem 0' }}>
-                Arrastra tu planilla <strong>DataWall</strong> aquí, o haz clic para seleccionarla.
+              <div className="upload-icon-badge" aria-hidden="true">
+                <FileUp size={32} strokeWidth={1.75} />
+              </div>
+              <h2 className="upload-title">Planilla Final Review</h2>
+              <p className="upload-subtitle">
+                Arrastra tu planilla <strong>Final Review</strong> aquí o selecciónala desde tu equipo para generar el resumen de carguío y el vale de consumo.
               </p>
-              <input 
-                type="file" 
-                id="excel-file-datawall" 
-                className="file-input" 
-                accept=".xlsx, .xls"
-                onChange={(e) => handleFileChange(e, 'datawall')}
-              />
-              <label htmlFor="excel-file-datawall" className="btn btn-primary" style={{ width: '100%', display: 'inline-block', textAlign: 'center' }}>
-                Cargar DataWall
-              </label>
-            </div>
-
-            {/* Card 2: Final Review */}
-            <div 
-              className={`upload-zone glass-panel ${draggingType === 'final_review' ? 'dragging' : ''}`}
-              onDragOver={(e) => handleDragOver(e, 'final_review')}
-              onDragLeave={handleDragLeave}
-              onDrop={(e) => handleDrop(e, 'final_review')}
-              style={{ minHeight: '320px', padding: '2rem 1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}
-            >
-              <FileUp className="upload-icon" style={{ color: 'var(--info)' }} />
-              <h2 className="upload-title" style={{ fontSize: '1.25rem', marginTop: '1rem' }}>Planilla Final Review</h2>
-              <p className="upload-subtitle" style={{ fontSize: '0.8rem', minHeight: '4rem', margin: '0.5rem 0 1.5rem 0' }}>
-                Arrastra tu planilla <strong>Final Review</strong> aquí, o haz clic para seleccionarla. Contiene columna de Carga Total.
-              </p>
+              <div className="upload-meta-pills" aria-label="Requisitos de archivo">
+                <span className="upload-meta-pill">Excel (.xlsx / .xls)</span>
+                <span className="upload-meta-pill">Formato Final Review</span>
+              </div>
               <input 
                 type="file" 
                 id="excel-file-finalreview" 
                 className="file-input" 
-                accept=".xlsx, .xls"
-                onChange={(e) => handleFileChange(e, 'final_review')}
+                accept=".xlsx,.xls"
+                onChange={handleFileChange}
               />
-              <label htmlFor="excel-file-finalreview" className="btn btn-info" style={{ width: '100%', display: 'inline-block', textAlign: 'center', backgroundColor: 'var(--info)', borderColor: 'var(--info)', color: '#ffffff' }}>
-                Cargar Final Review
+              <label htmlFor="excel-file-finalreview" className="btn upload-cta">
+                <FileUp size={17} aria-hidden="true" />
+                <span>Cargar Planilla Final Review</span>
               </label>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Loading Spinner */}
@@ -1125,41 +1115,53 @@ function App() {
         )}
       </main>
 
-      <footer className="app-footer no-print" style={{ 
-        textAlign: 'center', 
-        padding: '2rem 1.5rem', 
-        marginTop: '3rem', 
-        borderTop: '1px solid var(--border-color)', 
-        color: 'var(--text-secondary)',
-        fontSize: '0.85rem'
-      }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-          <div>
-            <span className="btn-shine">razecl web design Ⓡ</span>
+      <footer className="app-footer no-print">
+        <div className="footer-inner">
+          <div className="footer-brand">
+            <div className="footer-logo-lockup">
+              <img
+                src={theme === 'dark' ? '/raze/raze-fuego-simbolo-oscuro.svg' : '/raze/raze-fuego-simbolo-claro.svg'}
+                alt=""
+                width="40"
+                height="34"
+                loading="lazy"
+                className="footer-logo-symbol"
+              />
+              <img
+                src={theme === 'dark' ? '/raze/raze-fuego-nombre-oscuro.svg' : '/raze/raze-fuego-nombre-claro.svg'}
+                alt="RAZE"
+                width="95"
+                height="18"
+                loading="lazy"
+                className="footer-logo-wordmark"
+              />
+            </div>
+            <span className="footer-divider" aria-hidden="true"></span>
+            <div className="footer-brand-copy">
+              <span className="footer-tagline">Desarrollo Web &amp; Soluciones Digitales</span>
+              <span className="footer-copyright">© {new Date().getFullYear()} RAZE · Control de Carguío</span>
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <span>Andres Alquinta Ayala</span>
-            <a 
-              href="https://wa.me/56966735408" 
-              target="_blank" 
+
+          <div className="footer-contact">
+            <div className="footer-author">
+              <span className="footer-author-label">Desarrollado por</span>
+              <span className="footer-author-name">Andrés Alquinta Ayala</span>
+            </div>
+            <a
+              href="https://wa.me/56966735408"
+              target="_blank"
               rel="noopener noreferrer"
-              style={{ 
-                display: 'inline-flex', 
-                alignItems: 'center', 
-                color: 'inherit', 
-                textDecoration: 'none',
-                gap: '0.25rem',
-                fontWeight: '600',
-                transition: 'color var(--transition-fast)'
-              }}
-              className="whatsapp-link"
+              className="footer-whatsapp-btn"
+              aria-label="Contactar por WhatsApp al +56 9 6673 5408"
             >
-              <svg 
-                viewBox="0 0 24 24" 
-                width="14" 
-                height="14" 
-                fill="currentColor" 
-                style={{ color: '#25D366' }}
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="currentColor"
+                aria-hidden="true"
+                className="footer-whatsapp-icon"
               >
                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.513 2.262 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.457L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.97C16.388 1.968 13.916.94 11.287.94c-5.442 0-9.87 4.372-9.874 9.802-.001 1.962.515 3.878 1.494 5.582L1.848 22.24l6.096-1.597.003-.002zM17.653 14.512c-.322-.16-.1.9-.32-.239l-.482-.241c-.161-.08-.37-.033-.561.111l-.815.613c-.111.083-.243.109-.371.045-.371-.184-.799-.462-1.189-.851-.39-.39-.667-.818-.851-1.189-.064-.128-.038-.26.045-.371l.613-.815c.144-.191.191-.4.111-.561l-.241-.482c-.34-.68-.24-.1.9-.32-.239-.12-.26-.14-.401-.14h-.3c-.141 0-.323.052-.492.239-.168.188-.646.632-.646 1.541s.664 1.785.757 1.91c.092.126 1.308 1.999 3.169 2.802.443.192.788.306 1.058.393.445.142.85.122 1.171.074.357-.053 1.098-.449 1.253-.881.155-.432.155-.804.109-.881-.047-.078-.172-.124-.495-.285z"/>
               </svg>

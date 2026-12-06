@@ -86,7 +86,8 @@ body.light-theme .upload-zone {
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.04) !important;
 }
 
-body.light-theme .upload-zone:hover {
+body.light-theme .upload-zone:hover,
+body.light-theme .upload-zone.dragging {
   background: #f0f7ff !important;
   border-color: #3b82f6 !important;
 }
@@ -180,7 +181,13 @@ body {
 }
 
 #root {
-  min-height: 100vh;
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell {
+  min-block-size: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -264,6 +271,12 @@ body {
 }
 
 /* File Upload Zone */
+.upload-section {
+  max-inline-size: 620px;
+  margin-inline: auto;
+  margin-block: clamp(1.5rem, 5vh, 3.5rem) 1.5rem;
+}
+
 .upload-zone {
   display: flex;
   flex-direction: column;
@@ -271,46 +284,126 @@ body {
   justify-content: center;
   padding: 3rem 2rem;
   text-align: center;
-  cursor: pointer;
-  border: 2px dashed rgba(255, 255, 255, 0.15);
-  background: rgba(17, 24, 39, 0.4);
+  border: 2px dashed rgba(255, 255, 255, 0.16);
+  background: rgba(17, 24, 39, 0.45);
   border-radius: var(--radius-md);
-  transition: all var(--transition-normal);
+  transition: border-color var(--transition-normal), background-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
+}
+
+.upload-zone--single {
+  padding: clamp(2.25rem, 4vw, 3.25rem) clamp(1.5rem, 4vw, 2.75rem);
+  gap: 0.75rem;
 }
 
 .upload-zone:hover, .upload-zone.dragging {
   border-color: var(--primary);
-  background: rgba(0, 210, 255, 0.03);
-  box-shadow: var(--primary-glow) 0px 0px 20px;
+  background: rgba(0, 210, 255, 0.04);
+  box-shadow: var(--primary-glow) 0px 0px 24px;
   transform: translateY(-2px);
+}
+
+.upload-icon-badge {
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--primary-glow);
+  border: 1px solid rgba(0, 210, 255, 0.25);
+  margin-block-end: 0.5rem;
+  transition: transform var(--transition-normal);
+}
+
+.upload-zone:hover .upload-icon-badge,
+.upload-zone.dragging .upload-icon-badge {
+  transform: translateY(-2px);
+}
+
+body.light-theme .upload-icon-badge {
+  color: var(--info);
+  background: rgba(29, 78, 216, 0.08);
+  border-color: rgba(29, 78, 216, 0.18);
 }
 
 .upload-icon {
   font-size: 3rem;
   margin-bottom: 1rem;
   color: var(--primary);
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
 }
 
 .upload-title {
-  font-size: 1.15rem;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
 }
 
 .upload-subtitle {
-  font-size: 0.875rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--text-secondary);
-  margin-bottom: 1.5rem;
+  max-inline-size: 46ch;
+  margin-block-end: 0.25rem;
+}
+
+.upload-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-block: 0.25rem 1rem;
+}
+
+.upload-meta-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+}
+
+body.light-theme .upload-meta-pill {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
 }
 
 .file-input {
-  display: none;
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.btn.upload-cta {
+  inline-size: min(100%, 290px);
+  padding: 0.85rem 1.5rem;
+  border-radius: 10px;
+  font-size: 0.925rem;
+  font-weight: 600;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+}
+
+.btn.upload-cta:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.36);
+  filter: none;
+}
+
+.file-input:focus-visible + .upload-cta {
+  outline: 2px solid var(--info);
+  outline-offset: 3px;
 }
 
 .btn {
@@ -929,11 +1022,25 @@ body.light-theme .alert-badge-pozo span {
   color: var(--text-secondary) !important;
 }
 
-/* Reglas de impresión para generar PDF del Dashboard en 1 sola hoja Carta */
+/* Reglas de impresión optimizadas (vectorial, liviana para impresoras de red y sin header superpuesto) */
 @media print {
   @page {
     size: letter portrait;
     margin: 0.3in 0.4in;
+  }
+
+  /* Desactivar efectos gráficos que obligan al navegador a rasterizar hojas enteras a 300-600 DPI */
+  *,
+  *::before,
+  *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
   }
 
   .no-print,
@@ -943,22 +1050,41 @@ body.light-theme .alert-badge-pozo span {
     display: none !important;
   }
 
-  body {
+  html,
+  body,
+  body.light-theme,
+  #root,
+  .app-shell {
     background: #ffffff !important;
+    background-image: none !important;
     color: #111827 !important;
-    font-family: 'Outfit', sans-serif !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif !important;
     font-size: 8.5pt !important;
     line-height: 1.2 !important;
     margin: 0 !important;
     padding: 0 !important;
+    min-height: auto !important;
+    min-block-size: auto !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
+  /* Evitar que el header sticky se superponga al contenido cuando el usuario hizo scroll */
   .app-header {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    z-index: auto !important;
     background: #ffffff !important;
+    background-image: none !important;
     border-bottom: 1.5px solid #cbd5e1 !important;
     padding: 0.4rem 0 !important;
     margin-bottom: 0.5rem !important;
-    box-shadow: none !important;
+  }
+
+  .header-content {
+    padding: 0 !important;
   }
 
   .logo-section {
@@ -967,7 +1093,6 @@ body.light-theme .alert-badge-pozo span {
 
   .logo-section img {
     height: 28px !important;
-    filter: none !important;
   }
 
   .logo-title h1 {
@@ -982,6 +1107,7 @@ body.light-theme .alert-badge-pozo span {
   .logo-title p {
     font-size: 0.65rem !important;
     margin: 0 !important;
+    color: #475569 !important;
   }
 
   .container {
@@ -989,10 +1115,12 @@ body.light-theme .alert-badge-pozo span {
     width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
+    flex-grow: 0 !important;
   }
 
   /* File Info Bar y Banner */
-  .file-info-bar {
+  .file-info-bar,
+  body.light-theme .file-info-bar {
     display: flex !important;
     flex-wrap: wrap !important;
     justify-content: space-between !important;
@@ -1005,6 +1133,8 @@ body.light-theme .alert-badge-pozo span {
     height: auto !important;
     overflow: visible !important;
     gap: 0.5rem !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .file-info-details {
@@ -1021,13 +1151,16 @@ body.light-theme .alert-badge-pozo span {
     gap: 0.25rem !important;
   }
 
-  .explosive-selection-banner {
+  .explosive-selection-banner,
+  body.light-theme .explosive-selection-banner {
     padding: 0.4rem 0.8rem !important;
     margin-bottom: 0.5rem !important;
     border: 1px solid #cbd5e1 !important;
     background: #f1f5f9 !important;
     border-radius: 6px !important;
     position: relative !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .explosive-selection-banner::after {
@@ -1035,7 +1168,8 @@ body.light-theme .alert-badge-pozo span {
     content: none !important;
   }
 
-  .explosive-banner-info h2 {
+  .explosive-banner-info h2,
+  body.light-theme .explosive-banner-info h2 {
     font-size: 1.05rem !important;
     background: none !important;
     -webkit-background-clip: initial !important;
@@ -1043,29 +1177,31 @@ body.light-theme .alert-badge-pozo span {
     color: #111827 !important;
   }
 
-  .explosive-banner-info p {
+  .explosive-banner-info p,
+  body.light-theme .explosive-banner-info p {
     font-size: 0.7rem !important;
     margin-top: 0.1rem !important;
-    color: var(--text-secondary) !important;
+    color: #475569 !important;
   }
 
   .explosive-banner-kg {
     font-size: 1.5rem !important;
-    text-shadow: none !important;
-    color: var(--primary) !important;
+    color: #1d4ed8 !important;
   }
 
-  .explosive-banner-label {
+  .explosive-banner-label,
+  body.light-theme .explosive-banner-label {
     font-size: 0.65rem !important;
     margin-top: 0.1rem !important;
-    color: var(--text-secondary) !important;
+    color: #475569 !important;
   }
 
-  /* Paneles generales en impresión */
-  .glass-panel {
+  /* Paneles generales en impresión (100% sólidos sin transparencias ni blur) */
+  .glass-panel,
+  body.light-theme .glass-panel,
+  body.light-theme .kpi-card {
     background: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
-    box-shadow: none !important;
     color: #111827 !important;
     border-radius: 6px !important;
     padding: 0.6rem 0.8rem !important;
@@ -1081,73 +1217,42 @@ body.light-theme .alert-badge-pozo span {
     margin-bottom: 0.5rem !important;
   }
 
-  .kpi-card {
+  .kpi-card,
+  body.light-theme .kpi-card {
     padding: 0.4rem 0.6rem !important;
     gap: 0.25rem !important;
+    margin-bottom: 0 !important;
+  }
+
+  .kpi-card::before {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .kpi-value {
     font-size: 1.15rem !important;
     line-height: 1 !important;
+    color: #111827 !important;
   }
 
   .kpi-label {
     font-size: 0.65rem !important;
+    color: #334155 !important;
   }
 
   .kpi-detail {
     font-size: 0.55rem !important;
+    color: #475569 !important;
   }
 
+  /* Fondo sólido en vez de rgba() para evitar transparencia compuesta en impresoras de red */
   .kpi-icon-wrapper {
     width: 24px !important;
     height: 24px !important;
     font-size: 0.85rem !important;
-  }
-
-  /* Alertas de Calidad */
-  .alerts-panel-section {
-    padding: 0.5rem 0.8rem !important;
-    margin-bottom: 0.5rem !important;
-    border-color: rgba(239, 68, 68, 0.25) !important;
-    background: #fef2f2 !important;
-  }
-
-  .alerts-panel-header {
-    margin-bottom: 0.35rem !important;
-    color: #ef4444 !important;
-    font-size: 0.9rem !important;
-  }
-
-  .alerts-panel-header h3 {
-    font-size: 0.9rem !important;
-  }
-
-  .alerts-panel-grid {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 0.4rem !important;
-  }
-
-  .alert-card-item {
-    padding: 0.4rem 0.6rem !important;
-    gap: 0.3rem !important;
-    background: #ffffff !important;
-    border-color: #e2e8f0 !important;
-  }
-
-  .alert-card-title {
-    font-size: 0.75rem !important;
-  }
-
-  .alert-card-badge {
-    font-size: 0.65rem !important;
-    padding: 0.1rem 0.35rem !important;
-  }
-
-  .alert-badge-pozo {
-    font-size: 0.65rem !important;
-    padding: 0.05rem 0.25rem !important;
+    background: #f1f5f9 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   /* Tabla Resumen de Camiones */
@@ -1159,24 +1264,31 @@ body.light-theme .alert-badge-pozo span {
   .trucks-summary-panel h3 {
     font-size: 0.9rem !important;
     margin-bottom: 0.35rem !important;
+    color: #111827 !important;
   }
 
   .trucks-summary-panel table th,
+  body.light-theme .data-table th {
+    background: #e6effc !important;
+    color: #1e3a8a !important;
+    padding: 0.3rem 0.4rem !important;
+    font-size: 0.7rem !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
   .trucks-summary-panel table td {
     padding: 0.3rem 0.4rem !important;
     font-size: 0.7rem !important;
     border-bottom: 1px solid #e2e8f0 !important;
+    color: #111827 !important;
   }
 
-  /* Forzar colores de fondo de navegador en impresión */
-  * {
+  .vale-document-sheet {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-}
-
-.whatsapp-link:hover {
-  color: #25D366 !important;
 }
 
 .deviation-table th, .deviation-table td {
@@ -1758,74 +1870,184 @@ body.light-theme .pozo-cell-clickable:hover {
   }
 }
 
-/* Shine effect for footer text */
-.btn-shine {
-  color: #fff;
-  background: linear-gradient(to right, #9f9f9f 0, #ffffff 10%, #868686 20%);
-  background-position: 0;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: shine 3s infinite linear;
-  animation-fill-mode: forwards;
-  -webkit-text-size-adjust: none;
+/* Modern Corporate Footer — RAZE Brand */
+.app-footer {
+  margin-block-start: auto;
+  padding-block: 1.5rem;
+  padding-inline: 1.5rem;
+  background: rgba(11, 15, 23, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-block-start: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+}
+
+.app-footer::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(235, 60, 47, 0.75) 35%, rgba(255, 176, 32, 0.75) 65%, transparent 100%);
+  opacity: 0.65;
+}
+
+body.light-theme .app-footer {
+  background: rgba(255, 255, 255, 0.92);
+  border-block-start: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.03);
+}
+
+body.light-theme .app-footer::before {
+  opacity: 0.8;
+}
+
+.footer-inner {
+  max-inline-size: 1400px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+}
+
+.footer-brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.footer-logo-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.footer-logo-symbol {
+  display: block;
+  block-size: 32px;
+  inline-size: auto;
+}
+
+.footer-logo-wordmark {
+  display: block;
+  block-size: 16px;
+  inline-size: auto;
+}
+
+.footer-divider {
+  inline-size: 1px;
+  block-size: 30px;
+  background: var(--border-color);
+}
+
+.footer-brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.footer-tagline {
+  font-size: 0.8rem;
   font-weight: 600;
-  font-size: 16px;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.footer-copyright {
+  font-size: 0.725rem;
+  color: var(--text-muted);
+}
+
+.footer-contact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.footer-author {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+}
+
+.footer-author-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.footer-author-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.footer-whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
   text-decoration: none;
-  white-space: nowrap;
-  background-size: 180px auto;
-  display: inline-block;
+  color: var(--text-primary);
+  background: rgba(37, 211, 102, 0.1);
+  border: 1px solid rgba(37, 211, 102, 0.28);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), color var(--transition-fast);
 }
 
-body.light-theme .btn-shine {
-  background: linear-gradient(to right, #71717a 0, #09090b 10%, #71717a 20%);
-  background-position: 0;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-size: 180px auto;
+.footer-whatsapp-icon {
+  color: #25D366;
+  flex-shrink: 0;
 }
 
-@-moz-keyframes shine {
-  0% {
-    background-position: 0;
-  }
-  60% {
-    background-position: 180px;
-  }
-  100% {
-    background-position: 180px;
-  }
+.footer-whatsapp-btn:hover {
+  background: rgba(37, 211, 102, 0.18);
+  border-color: #25D366;
+  transform: translateY(-1px);
 }
-@-webkit-keyframes shine {
-  0% {
-    background-position: 0;
-  }
-  60% {
-    background-position: 180px;
-  }
-  100% {
-    background-position: 180px;
-  }
+
+.footer-whatsapp-btn:focus-visible {
+  outline: 2px solid #25D366;
+  outline-offset: 2px;
 }
-@-o-keyframes shine {
-  0% {
-    background-position: 0;
-  }
-  60% {
-    background-position: 180px;
-  }
-  100% {
-    background-position: 180px;
-  }
+
+body.light-theme .footer-whatsapp-btn {
+  background: #f0fdf4;
+  color: #14532d;
+  border-color: #bbf7d0;
 }
-@keyframes shine {
-  0% {
-    background-position: 0;
+
+body.light-theme .footer-whatsapp-btn:hover {
+  background: #dcfce7;
+  border-color: #22c55e;
+}
+
+@media (max-width: 720px) {
+  .footer-inner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
   }
-  60% {
-    background-position: 180px;
+
+  .footer-brand,
+  .footer-contact {
+    justify-content: center;
   }
-  100% {
-    background-position: 180px;
+
+  .footer-divider {
+    display: none;
+  }
+
+  .footer-author {
+    align-items: center;
   }
 }
 
