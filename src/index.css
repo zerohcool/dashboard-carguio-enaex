@@ -1053,6 +1053,7 @@ body.light-theme .alert-badge-pozo span {
   html,
   #root,
   .app-shell {
+    display: block !important;
     background: #ffffff !important;
     background-image: none !important;
     margin: 0 !important;

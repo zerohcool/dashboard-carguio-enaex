@@ -156,30 +156,32 @@ function App() {
     style.innerHTML = `
       @media print {
         @page {
-          size: letter landscape !important;
-          margin: 0.25in !important;
+          size: letter portrait;
+          margin: 0.3in 0.4in;
         }
-        #root.printing-raw-excel .app-header,
-        #root.printing-raw-excel .container,
+        @page raw-excel-landscape {
+          size: letter landscape;
+          margin: 0.25in;
+        }
+        #root.printing-raw-excel,
+        #root.printing-raw-excel .app-shell {
+          display: block !important;
+          width: 100% !important;
+          height: auto !important;
+          min-height: auto !important;
+          min-block-size: auto !important;
+          overflow: visible !important;
+        }
         #root.printing-raw-excel .app-footer,
         #root.printing-raw-excel .no-print,
         #root.printing-raw-excel .whatsapp-float {
           display: none !important;
         }
-        html, body, body.light-theme, #root.printing-raw-excel, #root.printing-raw-excel .app-shell {
-          background: #ffffff !important;
-          background-image: none !important;
-          color: #000000 !important;
-          margin: 0 !important;
-          padding: 0 !important;
-          width: 100% !important;
-          min-height: auto !important;
-          min-block-size: auto !important;
-          height: auto !important;
-          overflow: visible !important;
-        }
         #root.printing-raw-excel .raw-excel-print-wrapper {
           display: block !important;
+          page: raw-excel-landscape;
+          break-before: page !important;
+          page-break-before: always !important;
           width: 100% !important;
           margin: 0 !important;
           padding: 0 !important;
@@ -231,7 +233,7 @@ function App() {
     document.head.appendChild(style);
     
     const originalTitle = document.title;
-    document.title = `Planilla_Original_${file?.name ? file.name.replace(/\.[^/.]+$/, "") : 'Excel'}`;
+    document.title = `${getPDFTitle()} + Planilla`;
 
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
@@ -807,7 +809,7 @@ function App() {
                     transition: 'all 0.15s ease',
                     boxShadow: '0 1px 2px rgba(16, 24, 40, 0.05)'
                   }}
-                  title="Genera un PDF con la planilla original completa en orientación horizontal (Carta)"
+                  title="Imprime en un solo documento el Resumen PDF (vertical) seguido de la planilla original completa (horizontal)"
                   onMouseEnter={(e) => {
                     e.currentTarget.style.background = '#6941c6';
                     e.currentTarget.style.borderColor = '#6941c6';
