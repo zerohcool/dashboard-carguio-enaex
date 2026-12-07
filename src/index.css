@@ -1051,14 +1051,24 @@ body.light-theme .alert-badge-pozo span {
   }
 
   html,
-  body,
-  body.light-theme,
   #root,
   .app-shell {
     background: #ffffff !important;
     background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    min-block-size: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body,
+  body.light-theme {
+    background: #ffffff !important;
+    background-image: none !important;
     color: #111827 !important;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif !important;
+    font-family: 'Outfit', sans-serif !important;
     font-size: 8.5pt !important;
     line-height: 1.2 !important;
     margin: 0 !important;
