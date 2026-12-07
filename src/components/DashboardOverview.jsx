@@ -176,7 +176,11 @@ function DashboardOverview({ filteredData, rawData, rawExcelRows, theme, product
   const truckSummary = useMemo(() => {
     const summaryMap = {};
 
-    filteredData.forEach(row => {
+    filteredData.forEach((row, rowIndex) => {
+      // Identificador único por fila (evita colapsar pozos con el mismo N° Pozo en distintas mallas,
+      // y a la vez evita contar doble la misma fila si un camión carga Fondo y Columna en el mismo pozo)
+      const rowKey = rowIndex;
+
       const processTruck = (truckId, explosiveType, kilos) => {
         if (!truckId) return;
         
@@ -197,8 +201,8 @@ function DashboardOverview({ filteredData, rawData, rawExcelRows, theme, product
         const item = summaryMap[key];
         item.kilos += kilos || 0;
         
-        if (!item.pozosSet.has(row.pozo)) {
-          item.pozosSet.add(row.pozo);
+        if (!item.pozosSet.has(rowKey)) {
+          item.pozosSet.add(rowKey);
           if (row.nPrimas === 2) item.pozosDobles++;
           else if (row.nPrimas === 3) item.pozosTriples++;
           else if (row.nPrimas === 4) item.pozosCuadruples++;
